@@ -59,6 +59,19 @@ class ScriptRunnerOverlayTest {
     }
 
     @Test
+    fun widgetLaunchRequiresReadyCapture() {
+        service.prefsCore.useRootForScreenshots.set(true)
+        assertThat(controller.isCaptureReady()).isFalse()
+
+        service.prefsCore.useRootForScreenshots.set(false)
+        controller.screenshotServiceHolder.setScreenshotServiceForTest(FakeStoppableScreenshotService(stopped = true))
+        assertThat(controller.isCaptureReady()).isFalse()
+
+        controller.screenshotServiceHolder.setScreenshotServiceForTest(FakeStoppableScreenshotService(stopped = false))
+        assertThat(controller.isCaptureReady()).isTrue()
+    }
+
+    @Test
     fun actStart_whenCaptureStopped_closesDeadServiceStartsConsentAndDoesNotStartScript() {
         val deadService = FakeStoppableScreenshotService(stopped = true)
         controller.screenshotServiceHolder.setScreenshotServiceForTest(deadService)

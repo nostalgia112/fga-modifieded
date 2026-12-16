@@ -220,6 +220,10 @@ fun MainScreen(
             val inWindow = SystemClock.elapsedRealtime() <= widgetStartDeadline
             widgetStartDeadline = 0L
             if (inWindow && context is Activity) {
+                if (!ScriptRunnerService.isCaptureReady()) {
+                    Toast.makeText(context, R.string.error_no_screenshot_received, Toast.LENGTH_LONG).show()
+                    return@LaunchedEffect
+                }
                 val game = widgetGameIntent(vm.prefsCore.gameServerRaw.get(), context.packageManager::getLaunchIntentForPackage)
                 if (game != null) {
                     try {

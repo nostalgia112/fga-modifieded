@@ -43,6 +43,8 @@ class ScriptRunnerService : Service() {
             return context.stopService(intent)
         }
 
+        fun isCaptureReady() = instance?.controller?.isCaptureReady() == true
+
         suspend fun captureDisplayForCalibration() = instance?.controller?.captureDisplayForCalibration()
 
         var mediaProjectionToken: Intent? = null
