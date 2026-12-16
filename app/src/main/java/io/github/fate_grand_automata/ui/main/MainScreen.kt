@@ -225,7 +225,11 @@ fun MainScreen(
                     Toast.makeText(context, R.string.error_no_screenshot_received, Toast.LENGTH_LONG).show()
                     return@LaunchedEffect
                 }
-                val game = widgetGameIntent(vm.prefsCore.gameServerRaw.get(), context.packageManager::getLaunchIntentForPackage)
+                val game =
+                    widgetGameIntent(
+                        vm.prefsCore.gameServerRaw.get(),
+                        context.packageManager::getLaunchIntentForPackage,
+                    )
                 if (game != null) {
                     try {
                         context.startActivity(game)

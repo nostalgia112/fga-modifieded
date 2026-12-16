@@ -13,7 +13,9 @@ internal fun widgetGameIntent(server: String, resolve: (String) -> Intent?): Int
     }
     return when (games.size) {
         0 -> null
+
         1 -> games.first()
+
         else -> Intent.createChooser(games.first(), null)
             .putExtra(Intent.EXTRA_INITIAL_INTENTS, games.drop(1).toTypedArray())
     }
