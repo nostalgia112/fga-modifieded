@@ -2,6 +2,7 @@ package io.github.fate_grand_automata.ui.main
 
 import android.Manifest.permission.POST_NOTIFICATIONS
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.net.Uri
 import android.os.Build
@@ -73,6 +74,7 @@ import io.github.fate_grand_automata.ui.home.useTwoColumns
 import io.github.fate_grand_automata.util.OpenDocTreePersistable
 import io.github.fate_grand_automata.widget.WidgetCaptureStartEffect
 import io.github.fate_grand_automata.widget.WidgetStartEffect
+import io.github.fate_grand_automata.widget.widgetGameIntent
 
 private const val WIDGET_START_WINDOW_MS = 3 * 60_000L
 
@@ -217,7 +219,19 @@ fun MainScreen(
         if (widgetStartDeadline != 0L && overlayServiceStarted && !startTrackerWithService && !widgetTrackerPending) {
             val inWindow = SystemClock.elapsedRealtime() <= widgetStartDeadline
             widgetStartDeadline = 0L
-            if (inWindow) (context as? Activity)?.finish()
+            if (inWindow && context is Activity) {
+                val game = widgetGameIntent(vm.prefsCore.gameServerRaw.get(), context.packageManager::getLaunchIntentForPackage)
+                if (game != null) {
+                    try {
+                        context.startActivity(game)
+                    } catch (_: ActivityNotFoundException) {
+                        // The game was removed after resolving its launcher.
+                    } catch (_: SecurityException) {
+                        // The device can restrict launching another app.
+                    }
+                }
+                context.finish()
+            }
         }
     }
     val accessibilityServiceStarted by TapperService.serviceStarted
@@ -227,7 +241,10 @@ fun MainScreen(
         capture = capture.state,
         toggleCapture = capture.toggle,
         overlayServiceStarted = overlayServiceStarted,
-        toggleOverlayService = { toggleOverlayService() },
+        toggleOverlayService = {
+            widgetStartDeadline = 0L
+            toggleOverlayService()
+        },
         accessibilityServiceStarted = accessibilityServiceStarted,
         toggleAccessibilityService = {
             if (accessibilityServiceStarted) {
