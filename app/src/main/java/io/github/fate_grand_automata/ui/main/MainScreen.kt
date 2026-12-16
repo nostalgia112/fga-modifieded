@@ -75,6 +75,7 @@ import io.github.fate_grand_automata.util.OpenDocTreePersistable
 import io.github.fate_grand_automata.widget.WidgetCaptureStartEffect
 import io.github.fate_grand_automata.widget.WidgetStartEffect
 import io.github.fate_grand_automata.widget.widgetGameIntent
+import timber.log.Timber
 
 private const val WIDGET_START_WINDOW_MS = 3 * 60_000L
 
@@ -228,10 +229,10 @@ fun MainScreen(
                 if (game != null) {
                     try {
                         context.startActivity(game)
-                    } catch (_: ActivityNotFoundException) {
-                        // The game was removed after resolving its launcher.
-                    } catch (_: SecurityException) {
-                        // The device can restrict launching another app.
+                    } catch (e: ActivityNotFoundException) {
+                        Timber.w(e, "Game launcher unavailable")
+                    } catch (e: SecurityException) {
+                        Timber.w(e, "Game launch denied")
                     }
                 }
                 context.finish()
