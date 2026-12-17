@@ -12,6 +12,7 @@ import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.scripts.prefs.wantsMediaProjectionToken
 import io.github.fate_grand_automata.shizuku.ShizukuConnection
 import io.github.fate_grand_automata.shizuku.ShizukuGestures
+import io.github.fate_grand_automata.ui.main.needsWidgetCaptureSetup
 import io.github.lib_automata.Waiter
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -32,6 +33,27 @@ class ShizukuOffSelectionTest {
         main.edit().clear().commit()
         val core = PrefsCore(PrefMaker(main), context)
         return core to PreferencesImpl(core, CompletedRunsHolder())
+    }
+
+    @Test
+    fun widgetRequiresSetupInsteadOfProjectionFromAndroid10() {
+        val (core, prefs) = prefs()
+        assertFalse(needsWidgetCaptureSetup(28, true, prefs))
+        for (api in listOf(29, 30, 33, 34, 35, 36)) {
+            core.useRootForScreenshots.set(false)
+            core.useShizuku.set(false)
+            assertTrue(needsWidgetCaptureSetup(api, true, prefs))
+            assertFalse(needsWidgetCaptureSetup(api, false, prefs))
+
+            core.useRootForScreenshots.set(true)
+            assertFalse(needsWidgetCaptureSetup(api, true, prefs))
+            assertFalse(prefs.wantsMediaProjectionToken)
+
+            core.useRootForScreenshots.set(false)
+            core.useShizuku.set(true)
+            assertFalse(needsWidgetCaptureSetup(api, true, prefs))
+            assertFalse(prefs.wantsMediaProjectionToken)
+        }
     }
 
     private val noWait = object : Waiter {

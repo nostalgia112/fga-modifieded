@@ -59,6 +59,17 @@ class ScriptRunnerOverlayTest {
     }
 
     @Test
+    fun playWithMissingRootOrShizukuCaptureDoesNotRequestScreenRecording() {
+        for (root in listOf(true, false)) {
+            service.prefsCore.useRootForScreenshots.set(root)
+            service.prefsCore.useShizuku.set(!root)
+            controller.overlay.act(ScriptRunnerUIAction.Start)
+            assertThat(Shadows.shadowOf(service.application).nextStartedActivity).isNull()
+            assertThat(controller.projectionRestart.isPending).isFalse()
+        }
+    }
+
+    @Test
     fun widgetLaunchRequiresReadyCapture() {
         service.prefsCore.useRootForScreenshots.set(true)
         assertThat(controller.isCaptureReady()).isFalse()

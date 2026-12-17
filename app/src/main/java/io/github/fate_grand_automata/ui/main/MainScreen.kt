@@ -23,7 +23,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -62,6 +64,7 @@ import io.github.fate_grand_automata.capture.CaptureServiceButtons
 import io.github.fate_grand_automata.capture.CaptureServiceLifecycle
 import io.github.fate_grand_automata.capture.rememberCaptureMain
 import io.github.fate_grand_automata.runner.ScriptRunnerService
+import io.github.fate_grand_automata.scripts.prefs.IPreferences
 import io.github.fate_grand_automata.scripts.prefs.wantsMediaProjectionToken
 import io.github.fate_grand_automata.shizuku.isShizukuReady
 import io.github.fate_grand_automata.ui.CappedWidth
@@ -71,6 +74,9 @@ import io.github.fate_grand_automata.ui.dialog.FgaDialog
 import io.github.fate_grand_automata.ui.home.HomeColumns
 import io.github.fate_grand_automata.ui.home.HomePadded
 import io.github.fate_grand_automata.ui.home.useTwoColumns
+import io.github.fate_grand_automata.ui.prefs.remember
+import io.github.fate_grand_automata.ui.settings.RootForScreenshots
+import io.github.fate_grand_automata.ui.settings.UseShizuku
 import io.github.fate_grand_automata.util.OpenDocTreePersistable
 import io.github.fate_grand_automata.widget.WidgetCaptureStartEffect
 import io.github.fate_grand_automata.widget.WidgetStartEffect
@@ -78,6 +84,9 @@ import io.github.fate_grand_automata.widget.widgetGameIntent
 import timber.log.Timber
 
 private const val WIDGET_START_WINDOW_MS = 3 * 60_000L
+
+internal fun needsWidgetCaptureSetup(api: Int, widgetStart: Boolean, prefs: IPreferences) =
+    widgetStart && api >= Build.VERSION_CODES.Q && prefs.wantsMediaProjectionToken
 
 @Composable
 @OptIn(ExperimentalPermissionsApi::class)
@@ -145,8 +154,14 @@ fun MainScreen(
         }
     }
 
+    val captureSetup = FgaDialog()
+
     fun toggleOverlayService() {
         toggling = false
+        if (needsWidgetCaptureSetup(Build.VERSION.SDK_INT, widgetStartDeadline != 0L, vm.prefs)) {
+            captureSetup.show()
+            return
+        }
 
         toggleOverlayService(
             context = context,
@@ -160,6 +175,27 @@ fun MainScreen(
         )
     }
 
+    captureSetup.build(onDismiss = { widgetStartDeadline = 0L }) {
+        val root by vm.prefsCore.useRootForScreenshots.remember()
+        val shizuku by vm.prefsCore.useShizuku.remember()
+        constrained { modifier ->
+            Column(modifier.verticalScroll(rememberScrollState())) {
+                title(stringResource(R.string.widget_capture_setup))
+                if (!shizuku) RootForScreenshots(vm.prefsCore.useRootForScreenshots)
+                if (!root) UseShizuku(vm.prefsCore.useShizuku)
+            }
+        }
+        buttons(
+            okLabel = stringResource(R.string.start_service),
+            okEnabled = root || shizuku,
+            onCancel = { widgetStartDeadline = 0L },
+            onSubmit = {
+                widgetStartDeadline = SystemClock.elapsedRealtime() + WIDGET_START_WINDOW_MS
+                toggleOverlayService()
+            },
+        )
+    }
+
     dirPicker = rememberLauncherForActivityResult(OpenDocTreePersistable()) {
         if (it != null) {
             vm.storageProvider.setRoot(it)
@@ -169,7 +205,8 @@ fun MainScreen(
     }
 
     OnResume {
-        if (toggling || vm.autoStartService) {
+        val autoStart = vm.autoStartService && !vm.widgetRequests.startPending && widgetStartDeadline == 0L
+        if (toggling || autoStart) {
             toggleOverlayService()
         }
     }

@@ -380,6 +380,7 @@ Shizukuアプリでサービスを開始してください。
     <string name="p_refill_type_silver">"白銀の果実"</string>
     <string name="p_refill_type_sq">"聖晶石"</string>
     <string name="p_roll_limit">"召喚回数の上限"</string>
+    <string name="widget_capture_setup">"画面録画の確認なしでウィジェットを使うには、どちらかを有効にしてください"</string>
     <string name="p_root_screenshot">"Root権限でスクリーンショットを撮影する"</string>
     <string name="p_root_screenshot_summary">"画面キャプチャの代わりにRoot権限でスクリーンショットを撮影します。Nox (Android 7)などで有効です。変更後はサービスを一度停止して再度開始してください。"</string>
     <string name="p_use_shizuku">"ユーザー補助と画面キャプチャの代わりにShizukuを使う"</string>
