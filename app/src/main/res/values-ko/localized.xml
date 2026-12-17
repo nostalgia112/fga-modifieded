@@ -1691,8 +1691,8 @@
     <string name="support_filter_line_servants">"서번트: %1$s"</string>
     <string name="support_filter_line_ces">"예장: %1$s"</string>
     <string name="screen_share_title">화면 공유 확인창 생략</string>
-    <string name="screen_share_prompt">루트로 한 번 설정하면 이 앱이 매번 묻지 않고 전체 화면을 캡처할 수 있습니다.</string>
-    <string name="screen_share_allowed">허용됨. 다시 누르면 루트로 확인창을 복원합니다.</string>
-    <string name="screen_share_failed">설정을 확인하지 못했습니다. 루트 권한과 기기 지원 여부를 확인하세요.</string>
+    <string name="screen_share_prompt">Shizuku로 한 번 설정하면 이 앱이 매번 묻지 않고 전체 화면을 캡처할 수 있습니다.</string>
+    <string name="screen_share_allowed">허용됨. 다시 누르면 Shizuku로 확인창을 복원합니다.</string>
+    <string name="screen_share_failed">설정을 확인하지 못했습니다. Shizuku를 시작하고 이 앱을 허용하세요.</string>
     <string name="screen_share_busy">적용 중…</string>
 </resources>

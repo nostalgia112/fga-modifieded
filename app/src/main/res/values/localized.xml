@@ -1720,8 +1720,8 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="support_filter_line_servants">"Servants: %1$s"</string>
     <string name="support_filter_line_ces">"CEs: %1$s"</string>
     <string name="screen_share_title">Screen sharing confirmation</string>
-    <string name="screen_share_prompt">Use root once to let this app capture the entire screen without asking again.</string>
-    <string name="screen_share_allowed">Allowed. Tap to restore the confirmation using root.</string>
-    <string name="screen_share_failed">Could not verify the setting. Check root access and device support.</string>
+    <string name="screen_share_prompt">Use Shizuku once to let this app capture the entire screen without asking again.</string>
+    <string name="screen_share_allowed">Allowed. Tap to restore the confirmation using Shizuku.</string>
+    <string name="screen_share_failed">Could not verify the setting. Check that Shizuku is running and authorized.</string>
     <string name="screen_share_busy">Applying…</string>
 </resources>
