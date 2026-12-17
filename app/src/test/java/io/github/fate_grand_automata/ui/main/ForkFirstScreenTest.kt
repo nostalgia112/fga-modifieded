@@ -13,7 +13,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -62,7 +61,7 @@ class ForkFirstScreenTest {
         capture: CaptureMainState = CaptureMainState(),
         accessibility: Boolean = true,
         overlay: Boolean = false,
-        events: @androidx.compose.runtime.Composable () -> Unit = {},
+        events: (@androidx.compose.runtime.Composable () -> Unit)? = null,
         recentRuns: @androidx.compose.runtime.Composable () -> Unit = {},
         topScripts: @androidx.compose.runtime.Composable () -> Unit = {},
         recentChanges: @androidx.compose.runtime.Composable () -> Unit = {},
@@ -91,93 +90,35 @@ class ForkFirstScreenTest {
 
     @Test
     @Config(qualifiers = "en-w840dp-h800dp-hdpi")
-    fun theBuildLabelFollowsTheAppNameAndTheAccessibilityStatusStaysOnTheRight() {
+    fun classicHeaderPlacesTheBuildAndStatusBelowTheTitle() {
         home()
-        compose.onNodeWithTag(HOME_TITLE_TAG).assertIsDisplayed()
-            .assertTextEquals(context.getString(R.string.app_name))
         val title = bounds(HOME_TITLE_TAG)
         val badge = bounds("buildBadge")
         val status = bounds("accessibilityStatus")
-        val bounds = "title=$title badge=$badge status=$status"
-        assertEquals(bounds, 8 * density(), badge.left - title.right, 1f)
-        assertTrue(bounds, badge.right <= status.left)
-        assertTrue(bounds, badge.top < title.bottom && title.top < badge.bottom)
-        assertTrue(bounds, status.top < title.bottom && title.top < status.bottom)
+        assertTrue(title.bottom <= badge.top)
+        assertTrue(badge.right <= status.left)
+        assertEquals(badge.center.y, status.center.y, 1.5f)
     }
 
-    @Test fun onANarrowPhoneTheBuildLabelStaysBesideTheNameAndTheStatusWrapsBelow() {
-        home()
-        compose.onNodeWithTag(HOME_TITLE_TAG).assertIsDisplayed()
-            .assertTextEquals(context.getString(R.string.app_name))
-        val title = bounds(HOME_TITLE_TAG)
-        val badge = bounds("buildBadge")
-        val status = bounds("accessibilityStatus")
-        val bounds = "title=$title badge=$badge status=$status"
-        assertEquals(bounds, 8 * density(), badge.left - title.right, 1f)
-        assertTrue(bounds, title.bottom <= status.top)
-        assertTrue(bounds, badge.bottom <= status.top)
-        assertTrue(bounds, status.right <= compose.onRoot().fetchSemanticsNode().boundsInRoot.right)
-    }
-
-    private fun textStyle(tag: String): androidx.compose.ui.text.TextStyle {
-        val results = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
-        val node = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode()
-        val target = if (node.config.contains(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult)) {
-            node
-        } else {
-            node.children.first()
-        }
-        target.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(results)
-        return results.single().layoutInput.style
-    }
-
-    @Test fun theBuildLabelUsesTheSameTextStyleAsTheAppNameAndHasNoBox() {
-        home()
-        val title = textStyle(HOME_TITLE_TAG)
-        val build = textStyle("buildBadge")
-        assertEquals(title.fontSize, build.fontSize)
-        assertEquals(title.fontWeight, build.fontWeight)
-        assertEquals(title.color, build.color)
-        assertEquals(title.fontFamily, build.fontFamily)
-        assertEquals(title.lineHeight, build.lineHeight)
-        assertEquals(title.letterSpacing, build.letterSpacing)
-        val label = bounds("buildBadge")
-        assertEquals(
-            compose.onNodeWithTag("buildBadge").fetchSemanticsNode().children.first().boundsInRoot.width,
-            label.width,
-            1f,
-        )
-    }
-
-    @Test fun theAppNameAndTheBuildLabelUseTheSameStyleAsTheAccessibilityChipText() {
-        home()
-        val chip = textStyle("accessibilityStatus")
-        listOf(textStyle(HOME_TITLE_TAG), textStyle("buildBadge")).forEach {
-            assertEquals(chip.fontSize, it.fontSize)
-            assertEquals(chip.fontWeight, it.fontWeight)
-            assertEquals(chip.lineHeight, it.lineHeight)
-            assertEquals(chip.letterSpacing, it.letterSpacing)
-            assertEquals(chip.fontFamily, it.fontFamily)
-        }
-    }
-
-    @Test
-    @Config(qualifiers = "en-w840dp-h800dp-hdpi")
-    fun theTitleTheBuildLabelAndTheChipShareOneCentreLine() {
-        home()
-        val centres = listOf(HOME_TITLE_TAG, "buildBadge", "accessibilityStatus").map { bounds(it).center.y }
-        centres.forEach { assertEquals(centres.toString(), centres[0], it, 1.5f) }
-    }
-
-    @Test fun theHomeHasNoMenuCardChecklistOrScriptGuide() {
+    @Test fun classicMenuOpensAllThreeDestinations() {
         home()
         listOf(
-            R.string.p_battle_config,
-            R.string.p_logs,
-            R.string.p_more_options,
-            R.string.setup_title,
-            R.string.home_scripts_title,
-        ).forEach { compose.onNodeWithText(context.getString(it)).assertDoesNotExist() }
+            R.string.p_battle_config to MainScreenDestinations.BattleConfigs,
+            R.string.p_logs to MainScreenDestinations.Logs,
+            R.string.p_more_options to MainScreenDestinations.MoreOptions,
+        ).forEach { (label, target) ->
+            compose.onNodeWithText(context.getString(label)).assertIsDisplayed().performClick()
+            assertEquals(target, destination)
+        }
+    }
+
+    @Test fun disconnectedServiceIsNotReportedAsDisabledOrConnected() {
+        compose.setContent {
+            FGATheme {
+                MainBuildStatusRow(false, false, {}, {}, configured = true)
+            }
+        }
+        compose.onNodeWithText(context.getString(R.string.accessibility_status_disconnected)).assertIsDisplayed()
     }
 
     @Test fun theAccountRowIsHiddenWithoutAnAccount() {
@@ -263,6 +204,7 @@ class ForkFirstScreenTest {
     @Test fun theLastBlockScrollsClearOfTheButtons() {
         home(
             CaptureMainState(showButton = true, profiles = mainProfiles(1)),
+            events = {},
             recentChanges = {
                 Column {
                     Spacer(Modifier.height(1500.dp))

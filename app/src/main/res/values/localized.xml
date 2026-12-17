@@ -1234,6 +1234,8 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="tools_chaldea_export">Export account data to Chaldea</string>
     <string name="tools_choose_account">Choose an account</string>
     <string name="accessibility_status_enabled">Accessibility service: Enabled</string>
+    <string name="accessibility_status_connecting">Accessibility service: Connecting</string>
+    <string name="accessibility_status_disconnected">Accessibility service: Disconnected</string>
     <string name="accessibility_status_disabled">Accessibility service: Disabled</string>
     <string name="capture_log_in_progress">In progress</string>
     <string name="capture_log_delete_selected">Delete selected</string>

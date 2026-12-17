@@ -31,7 +31,6 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import io.github.fate_grand_automata.R
-import io.github.fate_grand_automata.capture.CaptureTracker
 import io.github.fate_grand_automata.runner.ScriptRunnerService
 import io.github.fate_grand_automata.ui.FgaScreen
 import io.github.fate_grand_automata.ui.LocalNavigateBack
@@ -44,11 +43,6 @@ import io.github.fate_grand_automata.ui.card_priority.CardPriorityScreen
 import io.github.fate_grand_automata.ui.card_priority.CardPriorityViewModel
 import io.github.fate_grand_automata.ui.fine_tune.AddedFeatureTuningScreen
 import io.github.fate_grand_automata.ui.fine_tune.FineTuneScreen
-import io.github.fate_grand_automata.ui.home.HomeBlocksViewModel
-import io.github.fate_grand_automata.ui.home.HomeRecentChangesBlock
-import io.github.fate_grand_automata.ui.home.HomeRecentRunsBlock
-import io.github.fate_grand_automata.ui.home.HomeRunningEventsBlock
-import io.github.fate_grand_automata.ui.home.HomeTopScriptsBlock
 import io.github.fate_grand_automata.ui.log.LogScreen
 import io.github.fate_grand_automata.ui.more.LicenseScreen
 import io.github.fate_grand_automata.ui.more.MoreOptionsScreen
@@ -79,6 +73,7 @@ fun FgaApp(vm: MainScreenViewModel, supportVm: SupportViewModel) {
     )
 
     val currentTab = TopLevelDestination.of(backStack.lastOrNull() as? Route)
+        ?.takeUnless { it == TopLevelDestination.Home }
 
     val pickFolderForBattleConfigs = rememberLauncherForActivityResult(OpenDocTreePersistable()) {
         if (it != null) {
@@ -115,7 +110,7 @@ fun FgaApp(vm: MainScreenViewModel, supportVm: SupportViewModel) {
                     backStack = backStack,
                     vm = vm,
                     supportVm = supportVm,
-                    openLogs = { selectTab(backStack, TopLevelDestination.Logs) },
+                    onSelectTab = onSelectTab,
                     modifier = modifier,
                 )
             }
@@ -167,7 +162,7 @@ private fun FgaNavDisplay(
     backStack: NavBackStack<NavKey>,
     vm: MainScreenViewModel,
     supportVm: SupportViewModel,
-    openLogs: () -> Unit,
+    onSelectTab: (TopLevelDestination) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val motionDistance = with(LocalDensity.current) { 30.dp.roundToPx() }
@@ -186,22 +181,14 @@ private fun FgaNavDisplay(
         predictivePopTransitionSpec = { sharedAxisX(-motionDistance) },
         entryProvider = entryProvider {
             entry<Route.Home> {
-                val homeBlocks: HomeBlocksViewModel = hiltViewModel()
                 MainScreen(
                     vm = vm,
-                    events = {
-                        HomeRunningEventsBlock(
-                            vm = homeBlocks,
-                            onOpenEvent = { server, eventId ->
-                                backStack.add(homeEventRoute(server, eventId, CaptureTracker.accounts.value))
-                            },
-                        )
-                    },
-                    recentRuns = { HomeRecentRunsBlock(vm = homeBlocks) },
-                    topScripts = { HomeTopScriptsBlock(vm = homeBlocks) },
-                    recentChanges = { HomeRecentChangesBlock(vm = homeBlocks) },
                     navigate = {
                         when (it) {
+                            MainScreenDestinations.BattleConfigs -> onSelectTab(TopLevelDestination.BattleConfigs)
+                            MainScreenDestinations.Logs -> onSelectTab(TopLevelDestination.Logs)
+                            MainScreenDestinations.MoreOptions -> onSelectTab(TopLevelDestination.Options)
+
                             MainScreenDestinations.AccessibilitySettings -> {
                                 val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
                                 context.startActivity(intent)
@@ -338,7 +325,7 @@ private fun FgaNavDisplay(
                 io.github.fate_grand_automata.ui.account.AccountDashboardScreen(
                     userId = key.userId,
                     openSettings = { backStack.add(Route.GainsTracker) },
-                    openLogs = openLogs,
+                    openLogs = { onSelectTab(TopLevelDestination.Logs) },
                     openFriends = { backStack.add(Route.FriendManager(key.userId)) },
                     openEventProgress = { userId, eventId -> backStack.add(Route.EventProgress(eventId, userId)) },
                 )
