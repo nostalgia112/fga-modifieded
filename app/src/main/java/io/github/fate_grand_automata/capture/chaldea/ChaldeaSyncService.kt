@@ -212,7 +212,8 @@ class ChaldeaSyncService : IChaldeaSyncService.Stub() {
 
     override fun setScreenSharing(enabled: Boolean): Boolean {
         val mode = if (enabled) "allow" else "default"
-        return run("cmd", "appops", "set", BuildConfig.APPLICATION_ID, "PROJECT_MEDIA", mode).exit == 0
+        if (run("cmd", "appops", "set", BuildConfig.APPLICATION_ID, "PROJECT_MEDIA", mode).exit != 0) return false
+        return run("cmd", "appops", "write-settings").exit == 0
     }
 
     private fun run(vararg cmd: String): Shell = runShell(cmd, timeoutMs, processFactory)

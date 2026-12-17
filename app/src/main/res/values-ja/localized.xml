@@ -1792,8 +1792,10 @@ Shizukuアプリでサービスを開始してください。
     <string name="command_start_join_or">" または "</string>
     <string name="command_start_targets_unavailable">"条件の対象位置にサーヴァントがいません。コマンド開始の待機を中止しました。"</string>
     <string name="screen_share_title">画面共有の確認を省略</string>
-    <string name="screen_share_prompt">一度 Shizuku で許可すると、このアプリは確認なしで画面全体をキャプチャできます。</string>
-    <string name="screen_share_allowed">許可済み。再度タップすると Shizuku で確認を元に戻します。</string>
+    <string name="screen_share_prompt">Shizuku で一度許可すると、確認なしで画面全体をキャプチャできます。</string>
+    <string name="screen_share_allowed">許可済み。Shizuku を停止できます。解除するには再度起動してください。</string>
     <string name="screen_share_failed">設定を確認できません。Shizuku 権限と端末の対応状況を確認してください。</string>
     <string name="screen_share_busy">適用中…</string>
+    <string name="screen_share_restore">確認を元に戻す</string>
+    <string name="screen_share_save_failed">権限は変更されましたが、保存を確認できません。再起動後にスイッチを確認してください。</string>
 </resources>

@@ -29,6 +29,29 @@ class ChaldeaSyncClientTest {
         assertEquals(listOf(prefix + "allow", prefix + "default"), commands)
     }
 
+    @Test
+    fun screenSharingFlushesChangesBeforeReportingSuccess() {
+        val commands = mutableListOf<List<String>>()
+        val service = ChaldeaSyncService()
+        service.processFactory = { args ->
+            commands.add(args.toList())
+            val status = if (commands.size == 4) 1 else 0
+            object : Process() {
+                override fun getInputStream() = "".byteInputStream()
+                override fun getErrorStream() = "".byteInputStream()
+                override fun getOutputStream() = java.io.ByteArrayOutputStream()
+                override fun waitFor() = status
+                override fun exitValue() = status
+                override fun destroy() = Unit
+            }
+        }
+        assertTrue(service.setScreenSharing(true))
+        assertFalse(service.setScreenSharing(false))
+        val prefix = listOf("cmd", "appops", "set", BuildConfig.APPLICATION_ID, "PROJECT_MEDIA")
+        val save = listOf("cmd", "appops", "write-settings")
+        assertEquals(listOf(prefix + "allow", save, prefix + "default", save), commands)
+    }
+
     private fun sessionWith(response: () -> String): ChaldeaSyncClient.Session {
         val stub = object : IChaldeaSyncService.Stub() {
             override fun setScreenSharing(enabled: Boolean) = false

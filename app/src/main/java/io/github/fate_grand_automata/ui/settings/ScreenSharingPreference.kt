@@ -22,7 +22,6 @@ import androidx.compose.ui.res.stringResource
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.capture.chaldea.ChaldeaSyncClient
 import io.github.fate_grand_automata.ui.OnResume
-import io.github.fate_grand_automata.ui.prefs.Preference
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import rikka.shizuku.Shizuku
@@ -40,15 +39,15 @@ internal fun ScreenSharingPreference() {
     val scope = rememberCoroutineScope()
     var allowed by remember { mutableStateOf(screenSharingAllowed(context)) }
     var busy by remember { mutableStateOf(false) }
-    var confirm by remember { mutableStateOf(false) }
+    var requested by remember { mutableStateOf<Boolean?>(null) }
     OnResume { allowed = screenSharingAllowed(context) }
 
     var pending by remember { mutableStateOf<Boolean?>(null) }
 
-    fun failed() {
+    fun failed(message: Int = R.string.screen_share_failed) {
         pending = null
         busy = false
-        Toast.makeText(context, R.string.screen_share_failed, Toast.LENGTH_LONG).show()
+        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
     }
 
     fun applySetting(enable: Boolean) {
@@ -67,7 +66,10 @@ internal fun ScreenSharingPreference() {
             }
             allowed = screenSharingAllowed(context)
             busy = false
-            if (!success || allowed != enable) failed()
+            when {
+                allowed != enable -> failed()
+                !success -> failed(R.string.screen_share_save_failed)
+            }
         }
     }
 
@@ -76,7 +78,7 @@ internal fun ScreenSharingPreference() {
             val enable = pending
             if (code == 3552 && enable != null) {
                 pending = null
-                if (result == PackageManager.PERMISSION_GRANTED) applySetting(enable) else failed()
+                if (result == PackageManager.PERMISSION_GRANTED) applySetting(enable) else failed(R.string.shizuku_permission_denied)
             }
         }
         Shizuku.addRequestPermissionResultListener(listener)
@@ -92,24 +94,26 @@ internal fun ScreenSharingPreference() {
             else -> R.string.screen_share_prompt
         },
     )
-    Preference(
+    PermissionSwitch(
         title = title,
         summary = summary,
         enabled = !busy && allowed != null,
-        onClick = { confirm = true },
+        checked = allowed == true,
+        onCheckedChange = { requested = it },
     )
-    if (confirm) {
+    requested?.let { enable ->
         AlertDialog(
-            onDismissRequest = { confirm = false },
-            title = { Text(title) },
+            onDismissRequest = { requested = null },
+            title = { Text(if (enable) title else stringResource(R.string.screen_share_restore)) },
             text = { Text(summary) },
             confirmButton = {
                 TextButton(onClick = {
-                    confirm = false
+                    requested = null
                     busy = true
-                    val enable = allowed == false
                     try {
-                        if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) {
+                        if (!Shizuku.pingBinder()) {
+                            failed(R.string.shizuku_not_running)
+                        } else if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) {
                             applySetting(enable)
                         } else {
                             pending = enable
@@ -118,10 +122,12 @@ internal fun ScreenSharingPreference() {
                     } catch (_: Exception) {
                         failed()
                     }
-                }) { Text(stringResource(android.R.string.ok)) }
+                }) {
+                    Text(stringResource(if (enable) R.string.capture_log_apply else R.string.screen_share_restore))
+                }
             },
             dismissButton = {
-                TextButton(onClick = { confirm = false }) { Text(stringResource(android.R.string.cancel)) }
+                TextButton(onClick = { requested = null }) { Text(stringResource(android.R.string.cancel)) }
             },
         )
     }
