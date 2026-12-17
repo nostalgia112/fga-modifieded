@@ -103,9 +103,8 @@ fun MainScreen(
     var widgetTrackerPending by remember { mutableStateOf(false) }
 
     val context = LocalContext.current
-    val checkConnection = Build.VERSION.SDK_INT >= 35 && !vm.prefsCore.useShizuku.get()
     var configured by remember { mutableStateOf(false) }
-    var reconnecting by remember { mutableStateOf(false) }
+    var reconnecting by vm.reconnecting
     var pendingStart by rememberSaveable { mutableStateOf(false) }
 
     val accessibilityDisabledDialog = FgaDialog()
@@ -189,7 +188,8 @@ fun MainScreen(
     }
 
     OnResume {
-        configured = checkConnection && isTapperConfigured(context)
+        configured = vm.checkConnection && isTapperConfigured(context)
+        if (!configured) reconnecting = false
         if (configured && !reconnecting) reconnecting = requestTapperReconnect(context)
         if (toggling || vm.autoStartService || pendingStart) {
             pendingStart = false

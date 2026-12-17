@@ -4,6 +4,7 @@ import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.widget.Toast
 import androidx.compose.runtime.mutableStateOf
 import androidx.core.net.toUri
@@ -14,6 +15,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.fate_grand_automata.BuildConfig
 import io.github.fate_grand_automata.R
+import io.github.fate_grand_automata.accessibility.requestTapperReconnect
 import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.runner.ScriptRunnerService
 import io.github.fate_grand_automata.scripts.enums.GameServers
@@ -39,6 +41,10 @@ class MainScreenViewModel @Inject constructor(
     private val updateChecker: GitHubUpdateChecker,
     @param:ApplicationContext context: Context,
 ) : ViewModel() {
+
+    internal val checkConnection get() = Build.VERSION.SDK_INT >= 35 && !prefsCore.useShizuku.get()
+    // Start the system rebind before MainActivity composes the home screen.
+    internal val reconnecting = mutableStateOf(checkConnection && requestTapperReconnect(context))
 
     val availableUpdate = mutableStateOf<GitHubUpdate?>(null)
 
