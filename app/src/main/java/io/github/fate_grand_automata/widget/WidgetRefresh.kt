@@ -5,8 +5,11 @@ import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
+import io.github.fate_grand_automata.accessibility.requestTapperReconnect
+import io.github.fate_grand_automata.util.AutomataApplication
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -66,9 +69,14 @@ object WidgetRefresh {
 class WidgetRestoreReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        val app = context.applicationContext
+        if (intent.action == Intent.ACTION_BOOT_COMPLETED && Build.VERSION.SDK_INT >= 35 &&
+            !(app as AutomataApplication).prefsCore.useShizuku.get()
+        ) {
+            requestTapperReconnect(app)
+        }
         io.github.fate_grand_automata.capture.CaptureController.ensureProxy(context)
         val pending = goAsync()
-        val app = context.applicationContext
         WidgetRefresh.scope.launch {
             try {
                 WidgetRefresh.updatePlaced(app)

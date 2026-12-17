@@ -2,9 +2,12 @@ package io.github.fate_grand_automata.accessibility
 
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.provider.Settings
 import androidx.test.core.app.ApplicationProvider
+import io.github.fate_grand_automata.util.AutomataApplication
+import io.github.fate_grand_automata.widget.WidgetRestoreReceiver
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -20,6 +23,26 @@ class TapperReconnectTest {
     private val service = ComponentName(context, TapperService::class.java)
     private val key = Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
     private val other = "other.app/.OtherService"
+
+    @Test
+    @Config(sdk = [35])
+    fun bootRequestsReconnectOnlyForConfiguredAccessibilityMode() {
+        val enabled = "$other:${service.flattenToString()}"
+        val shizuku = (context.applicationContext as AutomataApplication).prefsCore.useShizuku
+        val receiver = WidgetRestoreReceiver()
+        val pm = context.packageManager
+        Settings.Secure.putString(context.contentResolver, key, enabled)
+        shizuku.set(true)
+        receiver.onReceive(context, Intent(Intent.ACTION_BOOT_COMPLETED))
+        assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, pm.getComponentEnabledSetting(service))
+
+        shizuku.set(false)
+        receiver.onReceive(context, Intent(Intent.ACTION_MY_PACKAGE_REPLACED))
+        assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, pm.getComponentEnabledSetting(service))
+        receiver.onReceive(context, Intent(Intent.ACTION_BOOT_COMPLETED))
+        assertEquals(PackageManager.COMPONENT_ENABLED_STATE_ENABLED, pm.getComponentEnabledSetting(service))
+        assertEquals(enabled, Settings.Secure.getString(context.contentResolver, key))
+    }
 
     @Test
     fun disabledServiceIsLeftAlone() {
