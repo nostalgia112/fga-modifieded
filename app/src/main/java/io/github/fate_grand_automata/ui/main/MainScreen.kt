@@ -158,6 +158,7 @@ fun MainScreen(
 
     fun toggleOverlayService() {
         toggling = false
+        if (vm.widgetRequests.startPending) return
         if (needsWidgetCaptureSetup(Build.VERSION.SDK_INT, widgetStartDeadline != 0L, vm.prefs)) {
             captureSetup.show()
             return
@@ -189,10 +190,7 @@ fun MainScreen(
             okLabel = stringResource(R.string.start_service),
             okEnabled = root || shizuku,
             onCancel = { widgetStartDeadline = 0L },
-            onSubmit = {
-                widgetStartDeadline = SystemClock.elapsedRealtime() + WIDGET_START_WINDOW_MS
-                toggleOverlayService()
-            },
+            onSubmit = { toggleOverlayService() },
         )
     }
 
@@ -205,7 +203,7 @@ fun MainScreen(
     }
 
     OnResume {
-        val autoStart = vm.autoStartService && !vm.widgetRequests.startPending && widgetStartDeadline == 0L
+        val autoStart = vm.autoStartService && widgetStartDeadline == 0L
         if (toggling || autoStart) {
             toggleOverlayService()
         }
