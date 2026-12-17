@@ -4,6 +4,7 @@ import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.system.Os
 import androidx.annotation.Keep
+import io.github.fate_grand_automata.BuildConfig
 import io.github.fate_grand_automata.scripts.capture.chaldea.ChaldeaFileOwner
 import io.github.fate_grand_automata.scripts.capture.chaldea.ChaldeaGameDataReader
 import io.github.fate_grand_automata.scripts.capture.chaldea.ChaldeaGamePackages
@@ -208,6 +209,11 @@ class ChaldeaSyncService : IChaldeaSyncService.Stub() {
 
     internal var processFactory: (Array<out String>) -> Process = ::defaultProcess
     internal var timeoutMs: Long = COMMAND_TIMEOUT_MS
+
+    override fun setScreenSharing(enabled: Boolean): Boolean {
+        val mode = if (enabled) "allow" else "default"
+        return run("cmd", "appops", "set", BuildConfig.APPLICATION_ID, "PROJECT_MEDIA", mode).exit == 0
+    }
 
     private fun run(vararg cmd: String): Shell = runShell(cmd, timeoutMs, processFactory)
 

@@ -99,6 +99,9 @@ class ChaldeaSyncClient(private val context: Context) {
 
     class Session internal constructor(private val service: IChaldeaSyncService, private val release: () -> Unit) :
         ChaldeaSyncSession {
+        internal suspend fun setScreenSharing(enabled: Boolean) =
+            withContext(Dispatchers.IO) { service.setScreenSharing(enabled) }
+
         override suspend fun state(): ChaldeaStateResult =
             withContext(Dispatchers.IO) { ChaldeaStateResult.fromJson(service.state()) }
 
