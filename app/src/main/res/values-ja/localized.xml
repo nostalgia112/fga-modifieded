@@ -1502,4 +1502,9 @@
     <string name="support_filter_take_profile">"プロファイル"</string>
     <string name="support_filter_line_servants">"サーヴァント: %1$s"</string>
     <string name="support_filter_line_ces">"礼装: %1$s"</string>
+    <string name="screen_share_title">画面共有の確認を省略</string>
+    <string name="screen_share_prompt">一度 root で許可すると、このアプリは確認なしで画面全体をキャプチャできます。</string>
+    <string name="screen_share_allowed">許可済み。再度タップすると root で確認を元に戻します。</string>
+    <string name="screen_share_failed">設定を確認できません。root 権限と端末の対応状況を確認してください。</string>
+    <string name="screen_share_busy">適用中…</string>
 </resources>

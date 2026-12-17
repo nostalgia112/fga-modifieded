@@ -1288,7 +1288,7 @@ android {
         create("ci") {
             initWith(getByName("release"))
             // Keep the modified app separate from all upstream variants, preserving its update identity.
-            applicationIdSuffix = ".cardcount"
+            applicationIdSuffix = ".modifieded"
             signingConfig = signingConfigs.getByName("debug")
 
             ndk {
