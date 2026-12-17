@@ -16,7 +16,6 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onChildren
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -125,7 +124,7 @@ class StandardButtonsTest {
         var opened = 0
         compose.setContent { FGATheme { MainBuildStatusRow(false, false, { opened++ }, {}) } }
 
-        compose.onNodeWithTag("buildBadge").onChildren().onFirst().assertRole(Role.Button).performClick()
+        compose.onNodeWithTag("buildBadge").assertRole(Role.Button).performClick()
         assertEquals(1, opened)
     }
 

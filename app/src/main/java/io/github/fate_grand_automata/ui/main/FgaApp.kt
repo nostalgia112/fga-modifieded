@@ -186,7 +186,9 @@ private fun FgaNavDisplay(
                     navigate = {
                         when (it) {
                             MainScreenDestinations.BattleConfigs -> onSelectTab(TopLevelDestination.BattleConfigs)
+
                             MainScreenDestinations.Logs -> onSelectTab(TopLevelDestination.Logs)
+
                             MainScreenDestinations.MoreOptions -> onSelectTab(TopLevelDestination.Options)
 
                             MainScreenDestinations.AccessibilitySettings -> {

@@ -103,10 +103,7 @@ internal fun needsWidgetCaptureSetup(api: Int, widgetStart: Boolean, prefs: IPre
 
 @Composable
 @OptIn(ExperimentalPermissionsApi::class)
-fun MainScreen(
-    vm: MainScreenViewModel = viewModel(),
-    navigate: (MainScreenDestinations) -> Unit,
-) {
+fun MainScreen(vm: MainScreenViewModel = viewModel(), navigate: (MainScreenDestinations) -> Unit) {
     var dirPicker: ActivityResultLauncher<Uri?>? by remember { mutableStateOf(null) }
     val permissionState = rememberPermissionState(permission = POST_NOTIFICATIONS)
 
