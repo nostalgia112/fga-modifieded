@@ -219,7 +219,7 @@ fun MainScreen(vm: MainScreenViewModel = viewModel(), navigate: (MainScreenDesti
 
     LaunchedEffect(reconnecting) {
         if (reconnecting) {
-            withTimeoutOrNull(5000L) {
+            withTimeoutOrNull(15_000L) {
                 snapshotFlow { TapperService.serviceStarted.value }.first { it }
             }
             reconnecting = false
