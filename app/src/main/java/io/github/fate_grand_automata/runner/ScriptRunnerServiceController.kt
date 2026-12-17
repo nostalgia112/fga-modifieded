@@ -49,6 +49,9 @@ class ScriptRunnerServiceController @Inject constructor(
 ) {
     private val screenOffReceiver = ScreenOffReceiver()
 
+    fun isCaptureReady() =
+        screenshotServiceHolder.screenshotService != null && !screenshotServiceHolder.needsNewConsent()
+
     suspend fun captureDisplayForCalibration() = if (scriptManager.scriptState is ScriptState.Stopped) {
         screenshotServiceHolder.takeFullDisplayScreenshot()
     } else {

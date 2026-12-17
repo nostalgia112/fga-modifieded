@@ -59,6 +59,30 @@ class ScriptRunnerOverlayTest {
     }
 
     @Test
+    fun playWithMissingRootOrShizukuCaptureDoesNotRequestScreenRecording() {
+        for (root in listOf(true, false)) {
+            service.prefsCore.useRootForScreenshots.set(root)
+            service.prefsCore.useShizuku.set(!root)
+            controller.overlay.act(ScriptRunnerUIAction.Start)
+            assertThat(Shadows.shadowOf(service.application).nextStartedActivity).isNull()
+            assertThat(controller.projectionRestart.isPending).isFalse()
+        }
+    }
+
+    @Test
+    fun widgetLaunchRequiresReadyCapture() {
+        service.prefsCore.useRootForScreenshots.set(true)
+        assertThat(controller.isCaptureReady()).isFalse()
+
+        service.prefsCore.useRootForScreenshots.set(false)
+        controller.screenshotServiceHolder.setScreenshotServiceForTest(FakeStoppableScreenshotService(stopped = true))
+        assertThat(controller.isCaptureReady()).isFalse()
+
+        controller.screenshotServiceHolder.setScreenshotServiceForTest(FakeStoppableScreenshotService(stopped = false))
+        assertThat(controller.isCaptureReady()).isTrue()
+    }
+
+    @Test
     fun actStart_whenCaptureStopped_closesDeadServiceStartsConsentAndDoesNotStartScript() {
         val deadService = FakeStoppableScreenshotService(stopped = true)
         controller.screenshotServiceHolder.setScreenshotServiceForTest(deadService)

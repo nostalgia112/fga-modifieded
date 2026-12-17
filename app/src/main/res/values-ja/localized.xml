@@ -380,6 +380,7 @@ Shizukuアプリでサービスを開始してください。
     <string name="p_refill_type_silver">"白銀の果実"</string>
     <string name="p_refill_type_sq">"聖晶石"</string>
     <string name="p_roll_limit">"召喚回数の上限"</string>
+    <string name="widget_capture_setup">"画面録画の確認なしでウィジェットを使うには、どちらかを有効にしてください"</string>
     <string name="p_root_screenshot">"Root権限でスクリーンショットを撮影する"</string>
     <string name="p_root_screenshot_summary">"画面キャプチャの代わりにRoot権限でスクリーンショットを撮影します。Nox (Android 7)などで有効です。変更後はサービスを一度停止して再度開始してください。"</string>
     <string name="p_use_shizuku">"ユーザー補助と画面キャプチャの代わりにShizukuを使う"</string>
@@ -1015,6 +1016,8 @@ Shizukuアプリでサービスを開始してください。
     <string name="tools_chaldea_export">Chaldeaへアカウント情報をエクスポート</string>
     <string name="tools_choose_account">アカウントを選択</string>
     <string name="accessibility_status_enabled">ユーザー補助サービス: 有効</string>
+    <string name="accessibility_status_connecting">ユーザー補助サービス: 接続中</string>
+    <string name="accessibility_status_disconnected">ユーザー補助サービス: 未接続</string>
     <string name="accessibility_status_disabled">ユーザー補助サービス: 無効</string>
     <string name="capture_log_in_progress">進行中</string>
     <string name="capture_log_delete_selected">選択削除</string>

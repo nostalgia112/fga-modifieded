@@ -216,7 +216,7 @@ private fun hasRootAccess() = try {
 }
 
 @Composable
-private fun RootForScreenshots(pref: Pref<Boolean>) {
+internal fun RootForScreenshots(pref: Pref<Boolean>) {
     var state by pref.remember()
     var enabled by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf(false) }
@@ -251,7 +251,7 @@ private const val SHIZUKU_PERMISSION_REQUEST_CODE = 1
  * necessary.
  */
 @Composable
-private fun UseShizuku(pref: Pref<Boolean>) {
+internal fun UseShizuku(pref: Pref<Boolean>) {
     var state by pref.remember()
     var errorRes: Int? by remember { mutableStateOf(null) }
 

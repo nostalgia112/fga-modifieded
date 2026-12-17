@@ -2,6 +2,7 @@ package io.github.fate_grand_automata.ui.main
 
 import android.Manifest.permission.POST_NOTIFICATIONS
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.net.Uri
 import android.os.Build
@@ -13,7 +14,6 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.result.launch
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -22,8 +22,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -37,6 +46,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
@@ -46,7 +56,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
@@ -55,37 +64,46 @@ import com.google.accompanist.permissions.rememberPermissionState
 import io.github.fate_grand_automata.BuildConfig
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.accessibility.TapperService
+import io.github.fate_grand_automata.accessibility.isTapperConfigured
+import io.github.fate_grand_automata.accessibility.requestTapperReconnect
 import io.github.fate_grand_automata.capture.CaptureMainState
 import io.github.fate_grand_automata.capture.CaptureProfileRow
 import io.github.fate_grand_automata.capture.CaptureServiceButtons
 import io.github.fate_grand_automata.capture.CaptureServiceLifecycle
 import io.github.fate_grand_automata.capture.rememberCaptureMain
 import io.github.fate_grand_automata.runner.ScriptRunnerService
+import io.github.fate_grand_automata.scripts.prefs.IPreferences
 import io.github.fate_grand_automata.scripts.prefs.wantsMediaProjectionToken
 import io.github.fate_grand_automata.shizuku.isShizukuReady
 import io.github.fate_grand_automata.ui.CappedWidth
+import io.github.fate_grand_automata.ui.Heading
 import io.github.fate_grand_automata.ui.OnResume
 import io.github.fate_grand_automata.ui.StartMediaProjection
 import io.github.fate_grand_automata.ui.dialog.FgaDialog
 import io.github.fate_grand_automata.ui.home.HomeColumns
 import io.github.fate_grand_automata.ui.home.HomePadded
 import io.github.fate_grand_automata.ui.home.useTwoColumns
+import io.github.fate_grand_automata.ui.icon
+import io.github.fate_grand_automata.ui.prefs.Preference
+import io.github.fate_grand_automata.ui.prefs.remember
+import io.github.fate_grand_automata.ui.settings.RootForScreenshots
+import io.github.fate_grand_automata.ui.settings.UseShizuku
 import io.github.fate_grand_automata.util.OpenDocTreePersistable
 import io.github.fate_grand_automata.widget.WidgetCaptureStartEffect
 import io.github.fate_grand_automata.widget.WidgetStartEffect
+import io.github.fate_grand_automata.widget.widgetGameIntent
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
+import timber.log.Timber
 
 private const val WIDGET_START_WINDOW_MS = 3 * 60_000L
 
+internal fun needsWidgetCaptureSetup(api: Int, widgetStart: Boolean, prefs: IPreferences) =
+    widgetStart && api >= Build.VERSION_CODES.Q && prefs.wantsMediaProjectionToken
+
 @Composable
 @OptIn(ExperimentalPermissionsApi::class)
-fun MainScreen(
-    vm: MainScreenViewModel = viewModel(),
-    navigate: (MainScreenDestinations) -> Unit,
-    events: @Composable () -> Unit = {},
-    recentRuns: @Composable () -> Unit = {},
-    topScripts: @Composable () -> Unit = {},
-    recentChanges: @Composable () -> Unit = {},
-) {
+fun MainScreen(vm: MainScreenViewModel = viewModel(), navigate: (MainScreenDestinations) -> Unit) {
     var dirPicker: ActivityResultLauncher<Uri?>? by remember { mutableStateOf(null) }
     val permissionState = rememberPermissionState(permission = POST_NOTIFICATIONS)
 
@@ -142,8 +160,18 @@ fun MainScreen(
         }
     }
 
+    val captureSetup = FgaDialog()
+    var configured by remember { mutableStateOf(isTapperConfigured(context)) }
+    var reconnecting by remember { mutableStateOf(false) }
+    var startAfterReconnect by rememberSaveable { mutableStateOf(false) }
+
     fun toggleOverlayService() {
         toggling = false
+        if (vm.widgetRequests.startPending) return
+        if (needsWidgetCaptureSetup(Build.VERSION.SDK_INT, widgetStartDeadline != 0L, vm.prefs)) {
+            captureSetup.show()
+            return
+        }
 
         toggleOverlayService(
             context = context,
@@ -151,9 +179,33 @@ fun MainScreen(
             pickDirectory = pickDirectory,
             requestNotifications = requestNotifications,
             showOverlayDisabled = { overlayDisabledDialog.show() },
-            showAccessibilityDisabled = { accessibilityDisabledDialog.show() },
+            showAccessibilityDisabled = {
+                if (reconnecting) {
+                    startAfterReconnect = true
+                } else {
+                    accessibilityDisabledDialog.show()
+                }
+            },
             startMediaProjection = { startMediaProjection.launch() },
             onStartingService = { startTrackerWithService = true },
+        )
+    }
+
+    captureSetup.build(onDismiss = { widgetStartDeadline = 0L }) {
+        val root by vm.prefsCore.useRootForScreenshots.remember()
+        val shizuku by vm.prefsCore.useShizuku.remember()
+        constrained { modifier ->
+            Column(modifier.verticalScroll(rememberScrollState())) {
+                title(stringResource(R.string.widget_capture_setup))
+                if (!shizuku) RootForScreenshots(vm.prefsCore.useRootForScreenshots)
+                if (!root) UseShizuku(vm.prefsCore.useShizuku)
+            }
+        }
+        buttons(
+            okLabel = stringResource(R.string.start_service),
+            okEnabled = root || shizuku,
+            onCancel = { widgetStartDeadline = 0L },
+            onSubmit = { toggleOverlayService() },
         )
     }
 
@@ -165,8 +217,28 @@ fun MainScreen(
         }
     }
 
+    LaunchedEffect(reconnecting) {
+        if (reconnecting) {
+            withTimeoutOrNull(15_000L) {
+                snapshotFlow { TapperService.serviceStarted.value }.first { it }
+            }
+            reconnecting = false
+            configured = isTapperConfigured(context)
+            if (startAfterReconnect) {
+                startAfterReconnect = false
+                if (!ScriptRunnerService.serviceStarted.value) toggleOverlayService()
+            }
+        }
+    }
+
     OnResume {
-        if (toggling || vm.autoStartService) {
+        configured = isTapperConfigured(context)
+        if (!reconnecting && configured && !vm.prefsCore.useShizuku.get()) {
+            reconnecting = requestTapperReconnect(context)
+        }
+        val autoStart = vm.autoStartService && widgetStartDeadline == 0L
+        if (toggling || autoStart || (startAfterReconnect && !reconnecting)) {
+            startAfterReconnect = false
             toggleOverlayService()
         }
     }
@@ -217,7 +289,27 @@ fun MainScreen(
         if (widgetStartDeadline != 0L && overlayServiceStarted && !startTrackerWithService && !widgetTrackerPending) {
             val inWindow = SystemClock.elapsedRealtime() <= widgetStartDeadline
             widgetStartDeadline = 0L
-            if (inWindow) (context as? Activity)?.finish()
+            if (inWindow && context is Activity) {
+                if (!ScriptRunnerService.isCaptureReady()) {
+                    Toast.makeText(context, R.string.error_no_screenshot_received, Toast.LENGTH_LONG).show()
+                    return@LaunchedEffect
+                }
+                val game =
+                    widgetGameIntent(
+                        vm.prefsCore.gameServerRaw.get(),
+                        context.packageManager::getLaunchIntentForPackage,
+                    )
+                if (game != null) {
+                    try {
+                        context.startActivity(game)
+                    } catch (e: ActivityNotFoundException) {
+                        Timber.w(e, "Game launcher unavailable")
+                    } catch (e: SecurityException) {
+                        Timber.w(e, "Game launch denied")
+                    }
+                }
+                context.finish()
+            }
         }
     }
     val accessibilityServiceStarted by TapperService.serviceStarted
@@ -227,19 +319,21 @@ fun MainScreen(
         capture = capture.state,
         toggleCapture = capture.toggle,
         overlayServiceStarted = overlayServiceStarted,
-        toggleOverlayService = { toggleOverlayService() },
+        toggleOverlayService = {
+            widgetStartDeadline = 0L
+            toggleOverlayService()
+        },
         accessibilityServiceStarted = accessibilityServiceStarted,
         toggleAccessibilityService = {
             if (accessibilityServiceStarted) {
                 TapperService.instance?.disableSelf()
+                configured = isTapperConfigured(context)
             } else {
                 navigate(MainScreenDestinations.AccessibilitySettings)
             }
         },
-        events = events,
-        recentRuns = recentRuns,
-        topScripts = topScripts,
-        recentChanges = recentChanges,
+        configured = configured,
+        reconnecting = reconnecting,
     )
 }
 
@@ -293,6 +387,9 @@ private fun toggleOverlayService(
 
 sealed class MainScreenDestinations {
     object Releases : MainScreenDestinations()
+    object BattleConfigs : MainScreenDestinations()
+    object Logs : MainScreenDestinations()
+    object MoreOptions : MainScreenDestinations()
     data class AccountDashboard(val userId: String) : MainScreenDestinations()
     object GainsTracker : MainScreenDestinations()
     object AccessibilitySettings : MainScreenDestinations()
@@ -313,7 +410,9 @@ internal fun MainScreenContent(
     toggleAccessibilityService: () -> Unit,
     capture: CaptureMainState = CaptureMainState(),
     toggleCapture: () -> Unit = {},
-    events: @Composable () -> Unit = {},
+    configured: Boolean = false,
+    reconnecting: Boolean = false,
+    events: (@Composable () -> Unit)? = null,
     recentRuns: @Composable () -> Unit = {},
     topScripts: @Composable () -> Unit = {},
     recentChanges: @Composable () -> Unit = {},
@@ -332,12 +431,16 @@ internal fun MainScreenContent(
                     contentPadding = PaddingValues(bottom = bottomPadding),
                 ) {
                     item {
+                        Box(Modifier.testTag(HOME_TITLE_TAG)) {
+                            Heading(stringResource(R.string.app_name))
+                        }
                         MainBuildStatusRow(
                             accessibilityServiceStarted,
                             overlayServiceStarted,
                             { navigate(MainScreenDestinations.Releases) },
                             toggleAccessibilityService,
-                            title = stringResource(R.string.app_name),
+                            configured = configured,
+                            reconnecting = reconnecting,
                         )
                     }
 
@@ -351,7 +454,9 @@ internal fun MainScreenContent(
                         }
                     }
 
-                    if (twoColumns) {
+                    if (events == null) {
+                        item { HomeMenu(navigate) }
+                    } else if (twoColumns) {
                         item {
                             HomeColumns(
                                 left = {
@@ -387,6 +492,35 @@ internal fun MainScreenContent(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun HomeMenu(navigate: (MainScreenDestinations) -> Unit) {
+    Card(
+        modifier = Modifier.padding(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        ),
+    ) {
+        Preference(
+            title = stringResource(R.string.p_battle_config),
+            icon = icon(R.drawable.ic_formation),
+            onClick = { navigate(MainScreenDestinations.BattleConfigs) },
+        )
+        HorizontalDivider()
+        Preference(
+            title = stringResource(R.string.p_logs),
+            icon = icon(Icons.Default.History),
+            onClick = { navigate(MainScreenDestinations.Logs) },
+        )
+        HorizontalDivider()
+        Preference(
+            title = stringResource(R.string.p_more_options),
+            icon = icon(R.drawable.ic_dots_horizontal),
+            onClick = { navigate(MainScreenDestinations.MoreOptions) },
+        )
     }
 }
 
@@ -437,23 +571,26 @@ internal fun MainBuildStatusRow(
     overlayServiceStarted: Boolean,
     openBuild: () -> Unit,
     toggleService: () -> Unit,
-    title: String? = null,
+    configured: Boolean = false,
+    reconnecting: Boolean = false,
 ) {
     Layout(
         modifier = Modifier.fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = if (title != null) 12.dp else 0.dp, bottom = 12.dp),
+            .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
         content = {
-            Box(Modifier.testTag("buildBadge")) {
-                Text(
-                    "Build: ${BuildConfig.VERSION_NAME}",
-                    Modifier.clickable(role = Role.Button, onClick = openBuild),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
+            AssistChip(
+                modifier = Modifier.testTag("buildBadge"),
+                onClick = openBuild,
+                label = { Text("Build: ${BuildConfig.VERSION_NAME}") },
+                colors = AssistChipDefaults.assistChipColors(
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    labelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                ),
+                border = null,
+            )
             Surface(
                 onClick = toggleService,
-                enabled = !serviceStarted || !overlayServiceStarted,
+                enabled = !reconnecting && (!serviceStarted || !overlayServiceStarted),
                 shape = CircleShape,
                 color = if (serviceStarted) {
                     MaterialTheme.colorScheme.surfaceContainerHighest
@@ -469,22 +606,15 @@ internal fun MainBuildStatusRow(
             ) {
                 Text(
                     stringResource(
-                        if (serviceStarted) {
-                            R.string.accessibility_status_enabled
-                        } else {
-                            R.string.accessibility_status_disabled
+                        when {
+                            serviceStarted -> R.string.accessibility_status_enabled
+                            reconnecting -> R.string.accessibility_status_connecting
+                            configured -> R.string.accessibility_status_disconnected
+                            else -> R.string.accessibility_status_disabled
                         },
                     ),
                     Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                     style = MaterialTheme.typography.labelMedium,
-                )
-            }
-            if (title != null) {
-                Text(
-                    title,
-                    Modifier.testTag(HOME_TITLE_TAG),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
                 )
             }
         },
@@ -493,32 +623,12 @@ internal fun MainBuildStatusRow(
         val badge = measurables[0].measure(loose)
         val status = measurables[1].measure(loose)
         val gap = 8.dp.roundToPx()
-        val heading = measurables.getOrNull(2)?.measure(loose)
-        val headingWidth = heading?.let { it.width + gap } ?: 0
-        val headingHeight = heading?.height ?: 0
-        val cluster = headingWidth + badge.width
-        val max = constraints.maxWidth
-        if (cluster + gap + status.width <= max) {
-            val height = maxOf(headingHeight, badge.height, status.height)
-            layout(max, height) {
-                heading?.placeRelative(0, (height - heading.height) / 2)
-                badge.placeRelative(headingWidth, (height - badge.height) / 2)
-                status.placeRelative(max - status.width, (height - status.height) / 2)
-            }
-        } else if (cluster <= max) {
-            val line = maxOf(headingHeight, badge.height)
-            layout(max, line + gap + status.height) {
-                heading?.placeRelative(0, (line - heading.height) / 2)
-                badge.placeRelative(headingWidth, (line - badge.height) / 2)
-                status.placeRelative(max - status.width, line + gap)
-            }
-        } else {
-            val top = if (heading != null) heading.height + gap else 0
-            layout(max, top + badge.height + gap + status.height) {
-                heading?.placeRelative(0, 0)
-                badge.placeRelative(0, top)
-                status.placeRelative(max - status.width, top + badge.height + gap)
-            }
+        val fits = badge.width + gap + status.width <= constraints.maxWidth
+        val height = if (fits) maxOf(badge.height, status.height) else badge.height + gap + status.height
+        layout(constraints.maxWidth, height) {
+            badge.placeRelative(0, if (fits) (height - badge.height) / 2 else 0)
+            val y = if (fits) (height - status.height) / 2 else badge.height + gap
+            status.placeRelative(constraints.maxWidth - status.width, y)
         }
     }
 }

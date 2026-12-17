@@ -26,8 +26,6 @@ import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
-import androidx.compose.ui.test.onChildren
-import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -90,7 +88,7 @@ class SmallUi613Test {
     }
 
     @Test
-    fun `build label is plain text without a box and still opens the build info`() {
+    fun `build chip opens the build info`() {
         var opened = 0
         compose.setContent {
             FGATheme {
@@ -99,7 +97,7 @@ class SmallUi613Test {
                 }
             }
         }
-        val chip = compose.onNodeWithTag("buildBadge").onChildren().onFirst()
+        val chip = compose.onNodeWithTag("buildBadge")
         chip.performClick()
         assertEquals(1, opened)
     }

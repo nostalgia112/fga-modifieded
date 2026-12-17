@@ -226,6 +226,7 @@ NOTE: You might have to use 'Show Internal Storage' in your device's file picker
     <string name="p_support_reader_diagnostics_summary">"Save the score image and the reader's evidence for each support checked. Off by default. Files go to the diagnostics folder in the FGA storage folder."</string>
     <string name="p_record_screen">"Record Screen"</string>
     <string name="p_record_screen_summary">"Record the screen while a script runs. Each recording is saved in FGA's folder, named with the date and time it started."</string>
+    <string name="widget_capture_setup">"Choose one method to use the widget without a screen recording prompt"</string>
     <string name="p_root_screenshot">"Use Root for Screenshots"</string>
     <string name="p_root_screenshot_summary">"Take screenshots with root instead of screen capture. Useful on Nox (Android 7). Toggle service after changing this."</string>
     <string name="p_use_shizuku">"Use Shizuku"</string>
@@ -1233,6 +1234,8 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="tools_chaldea_export">Export account data to Chaldea</string>
     <string name="tools_choose_account">Choose an account</string>
     <string name="accessibility_status_enabled">Accessibility service: Enabled</string>
+    <string name="accessibility_status_connecting">Accessibility service: Connecting</string>
+    <string name="accessibility_status_disconnected">Accessibility service: Disconnected</string>
     <string name="accessibility_status_disabled">Accessibility service: Disabled</string>
     <string name="capture_log_in_progress">In progress</string>
     <string name="capture_log_delete_selected">Delete selected</string>
