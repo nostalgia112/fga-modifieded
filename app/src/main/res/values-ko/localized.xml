@@ -1953,10 +1953,13 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="command_start_label_target">대상 서번트</string>
     <string name="command_start_label_cards">카드</string>
     <string name="screen_share_title">화면 공유 확인창 생략</string>
-    <string name="screen_share_prompt">Shizuku로 한 번 적용하면 이 앱이 매번 묻지 않고 전체 화면을 캡처할 수 있습니다.</string>
+    <string name="screen_share_prompt">Android 10부터 화면 캡처 권한이 강화되어 서비스 시작 시 확인창이 뜰 수 있습니다. 생략하려면 Shizuku 또는 루트 권한을 사용하세요.</string>
+    <string name="screen_share_guide">설정 방법</string>
+    <string name="screen_share_methods">루팅하지 않은 기기에서는 Shizuku를 권장합니다. Shizuku를 실행한 뒤 아래 버튼을 누르세요. 한 번 허용하면 Shizuku를 종료해도 이 앱이 확인 없이 전체 화면을 캡처할 수 있습니다.\n\n이미 루팅된 기기에서는 이 창을 닫고 고급 설정에서 ‘%1$s’를 켜도 됩니다.</string>
+    <string name="screen_share_apply">Shizuku로 적용</string>
     <string name="screen_share_allowed">허용됨. Shizuku를 종료해도 됩니다. 끄려면 Shizuku를 다시 실행하세요.</string>
     <string name="screen_share_failed">설정을 확인하지 못했습니다. Shizuku를 시작하고 이 앱을 허용하세요.</string>
     <string name="screen_share_busy">적용 중…</string>
     <string name="screen_share_restore">확인창 복원</string>
-    <string name="screen_share_save_failed">현재 권한은 변경됐지만 저장을 확인하지 못했습니다. 재부팅 후 이 스위치를 확인하세요.</string>
+    <string name="screen_share_save_failed">현재 권한은 변경됐지만 저장을 확인하지 못했습니다. 재부팅 후 허용 상태를 확인하세요.</string>
 </resources>

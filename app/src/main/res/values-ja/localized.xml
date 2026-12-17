@@ -1795,10 +1795,13 @@ Shizukuアプリでサービスを開始してください。
     <string name="command_start_join_or">" または "</string>
     <string name="command_start_targets_unavailable">"条件の対象位置にサーヴァントがいません。コマンド開始の待機を中止しました。"</string>
     <string name="screen_share_title">画面共有の確認を省略</string>
-    <string name="screen_share_prompt">Shizuku で一度許可すると、確認なしで画面全体をキャプチャできます。</string>
+    <string name="screen_share_prompt">Android 10 以降では画面キャプチャの制限により、サービス開始時に確認が表示されることがあります。Shizuku または root 権限で省略できます。</string>
+    <string name="screen_share_guide">設定方法</string>
+    <string name="screen_share_methods">root 化していない端末では Shizuku を推奨します。Shizuku を起動し、下のボタンを押してください。一度許可すると、Shizuku を停止してもこのアプリは確認なしで画面全体をキャプチャできます。\n\nroot 化済みの端末では、この画面を閉じて詳細設定で「%1$s」をオンにする方法もあります。</string>
+    <string name="screen_share_apply">Shizuku で適用</string>
     <string name="screen_share_allowed">許可済み。Shizuku を停止できます。解除するには再度起動してください。</string>
     <string name="screen_share_failed">設定を確認できません。Shizuku 権限と端末の対応状況を確認してください。</string>
     <string name="screen_share_busy">適用中…</string>
     <string name="screen_share_restore">確認を元に戻す</string>
-    <string name="screen_share_save_failed">権限は変更されましたが、保存を確認できません。再起動後にスイッチを確認してください。</string>
+    <string name="screen_share_save_failed">権限は変更されましたが、保存を確認できません。再起動後に許可状態を確認してください。</string>
 </resources>

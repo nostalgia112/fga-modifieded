@@ -295,7 +295,7 @@ private fun UseShizuku(pref: Pref<Boolean>) {
  * saving the new value to [onCheckedChange], which can refuse it.
  */
 @Composable
-internal fun PermissionSwitch(
+private fun PermissionSwitch(
     title: String,
     summary: String,
     checked: Boolean,

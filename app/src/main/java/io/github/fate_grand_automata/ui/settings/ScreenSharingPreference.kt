@@ -8,6 +8,7 @@ import android.os.Process
 import android.widget.Toast
 import androidx.annotation.RequiresApi
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -22,6 +23,8 @@ import androidx.compose.ui.res.stringResource
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.capture.chaldea.ChaldeaSyncClient
 import io.github.fate_grand_automata.ui.OnResume
+import io.github.fate_grand_automata.ui.icon
+import io.github.fate_grand_automata.ui.prefs.Preference
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import rikka.shizuku.Shizuku
@@ -94,18 +97,32 @@ internal fun ScreenSharingPreference() {
             else -> R.string.screen_share_prompt
         },
     )
-    PermissionSwitch(
+    val enabled = !busy && allowed != null
+    val openDialog = { requested = allowed == false }
+    Preference(
         title = title,
         summary = summary,
-        enabled = !busy && allowed != null,
-        checked = allowed == true,
-        onCheckedChange = { requested = it },
-    )
+        icon = icon(R.drawable.ic_key),
+        enabled = enabled,
+        onClick = openDialog,
+    ) {
+        FilledTonalButton(onClick = openDialog, enabled = enabled) {
+            Text(stringResource(if (allowed == true) R.string.screen_share_restore else R.string.screen_share_guide))
+        }
+    }
     requested?.let { enable ->
         AlertDialog(
             onDismissRequest = { requested = null },
             title = { Text(if (enable) title else stringResource(R.string.screen_share_restore)) },
-            text = { Text(summary) },
+            text = {
+                Text(
+                    if (enable) {
+                        stringResource(R.string.screen_share_methods, stringResource(R.string.p_root_screenshot))
+                    } else {
+                        summary
+                    },
+                )
+            },
             confirmButton = {
                 TextButton(onClick = {
                     requested = null
@@ -123,7 +140,7 @@ internal fun ScreenSharingPreference() {
                         failed()
                     }
                 }) {
-                    Text(stringResource(if (enable) R.string.capture_log_apply else R.string.screen_share_restore))
+                    Text(stringResource(if (enable) R.string.screen_share_apply else R.string.screen_share_restore))
                 }
             },
             dismissButton = {

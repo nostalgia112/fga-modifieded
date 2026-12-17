@@ -1991,10 +1991,13 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="command_start_label_target">Target servant</string>
     <string name="command_start_label_cards">Cards</string>
     <string name="screen_share_title">Skip screen sharing confirmation</string>
-    <string name="screen_share_prompt">Use Shizuku once to let this app capture the entire screen without asking again.</string>
+    <string name="screen_share_prompt">Android 10 and later restrict screen capture and may ask for confirmation when the service starts. Use Shizuku or root access to skip this prompt.</string>
+    <string name="screen_share_guide">How to set up</string>
+    <string name="screen_share_methods">We recommend Shizuku on devices without root access. Start Shizuku, then tap the button below. Once you grant access, this app can capture your entire screen without asking again, even after Shizuku stops.\n\nOn a rooted device, you can also close this dialog and enable “%1$s” in advanced settings.</string>
+    <string name="screen_share_apply">Apply with Shizuku</string>
     <string name="screen_share_allowed">Allowed. You can stop Shizuku. Start it again to restore confirmation.</string>
     <string name="screen_share_failed">Could not verify the setting. Check that Shizuku is running and authorized.</string>
     <string name="screen_share_busy">Applying…</string>
     <string name="screen_share_restore">Restore confirmation</string>
-    <string name="screen_share_save_failed">The permission changed but saving it could not be verified. Check this switch after restarting.</string>
+    <string name="screen_share_save_failed">The permission changed but saving it could not be verified. Check the permission after restarting.</string>
 </resources>
