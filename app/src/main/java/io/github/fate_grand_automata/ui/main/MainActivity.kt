@@ -56,5 +56,11 @@ class MainActivity : AppCompatActivity() {
         super.onStart()
         vm.activityStarted()
         CaptureController.ensureProxy(this)
+        vm.updates.onForeground { confirm -> runCatching { startActivity(confirm) }.isSuccess }
+    }
+
+    override fun onStop() {
+        vm.updates.onBackground()
+        super.onStop()
     }
 }

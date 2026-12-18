@@ -12,7 +12,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -20,9 +19,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.scripts.event.BasicEvent
@@ -38,7 +37,7 @@ internal fun HomeRunningEventsBlock(
     vm: HomeBlocksViewModel = viewModel(),
 ) {
     OnResume(vm::refresh)
-    val state by vm.events.collectAsState()
+    val state by vm.events.collectAsStateWithLifecycle()
     RunningEventsBlockContent(state, onOpenEvent, modifier)
 }
 
@@ -111,35 +110,17 @@ private fun EventColumnContent(
                 .let { base -> onOpenEvent?.let { open -> base.clickable { open(column.server, event.id) } } ?: base }
                 .padding(vertical = HomeRowPadding),
         ) {
-            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            event.name,
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.weight(1f, fill = false),
-                        )
-                        ServerLabel(column.server)
-                    }
-                    Text(
-                        stringResource(
-                            R.string.home_block_period,
-                            format.format(Date(event.startedAt * 1000)),
-                            format.format(Date(event.endedAt * 1000)),
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Text(
-                    timeLeftText(timeLeft(event.endedAt, now)),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.End,
-                    modifier = Modifier.testTag("home-event-left:${event.id}"),
-                )
-            }
+            Text(event.name, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                timeLeftText(timeLeft(event.endedAt, now)),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testTag("home-event-left:${event.id}"),
+            )
             EventProgressContent(column.server, event.id, eventProgressLine(column.server, event.id, progress))
+            eventRouletteLine(column.server, event.id, progress)?.let {
+                EventRouletteContent(column.server, event.id, it)
+            }
         }
     }
 }
@@ -147,14 +128,7 @@ private fun EventColumnContent(
 @Composable
 private fun EventProgressContent(server: String, eventId: Int, line: EventProgressLine) {
     when (line) {
-        EventProgressLine.None -> Unit
-
-        EventProgressLine.NoRecord -> Text(
-            stringResource(R.string.home_event_no_record),
-            Modifier.padding(top = 4.dp).testTag("home-event-no-record:$server:$eventId"),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        EventProgressLine.None, EventProgressLine.NoRecord -> Unit
 
         is EventProgressLine.Record -> Column(
             Modifier.fillMaxWidth().padding(top = 4.dp).testTag("home-event-progress:$server:$eventId"),
@@ -201,6 +175,38 @@ private fun EventProgressContent(server: String, eventId: Int, line: EventProgre
                     drawStopIndicator = {},
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun EventRouletteContent(server: String, eventId: Int, line: EventRouletteLine) {
+    Row(
+        Modifier.fillMaxWidth().padding(top = 4.dp).testTag("home-event-roulette:$server:$eventId"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            stringResource(
+                R.string.event_progress_box_total,
+                line.box,
+                line.drawn.toLong().grouped(),
+                line.size.toLong().grouped(),
+            ),
+            Modifier.testTag("home-event-roulette-total:$server:$eventId"),
+            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+            maxLines = 1,
+            softWrap = false,
+        )
+        if (line.accountName != null) {
+            Text(
+                line.accountName,
+                Modifier.weight(1f).testTag("home-event-roulette-account:$server:$eventId"),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
