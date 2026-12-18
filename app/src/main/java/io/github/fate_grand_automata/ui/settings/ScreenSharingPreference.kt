@@ -130,6 +130,7 @@ internal fun ScreenSharingPreference(prefs: PrefsCore) {
             title = { Text(title) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
+                    ShizukuSetup(prefs)
                     Text(if (enable) stringResource(R.string.screen_share_methods) else summary)
                     ServicePermissions(prefs)
                 }

@@ -29,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -82,6 +83,7 @@ import io.github.fate_grand_automata.widget.WidgetCaptureStartEffect
 import io.github.fate_grand_automata.widget.WidgetStartEffect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
+import rikka.shizuku.Shizuku
 
 private const val WIDGET_START_WINDOW_MS = 3 * 60_000L
 
@@ -200,6 +202,13 @@ fun MainScreen(
 
     OnPause { reconnecting = false }
 
+    if (reconnecting && vm.prefsCore.fastTapperReconnect.get()) {
+        DisposableEffect(vm) {
+            val listener = Shizuku.OnBinderReceivedListener { vm.tryFastReconnect() }
+            Shizuku.addBinderReceivedListenerSticky(listener)
+            onDispose { Shizuku.removeBinderReceivedListener(listener) }
+        }
+    }
     LaunchedEffect(reconnecting) {
         if (!reconnecting) return@LaunchedEffect
         withTimeoutOrNull(tapperWaitRemaining()) {
