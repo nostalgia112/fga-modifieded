@@ -7,7 +7,7 @@ internal fun refreshTapper(read: () -> String?, write: (String) -> Boolean): Boo
     // Never touch an unregistered service, another accessibility tool or an unknown state.
     if (read() != service) return false
     write("")
-    if (read() != "") return false
+    if ((read() ?: read()) != "") return false
     if (!write(service) && read() == "") write(service)
     return read() == service
 }

@@ -1814,10 +1814,10 @@ Shizukuアプリでサービスを開始してください。
     <string name="command_start_join_or">" または "</string>
     <string name="command_start_targets_unavailable">"条件の対象位置にサーヴァントがいません。コマンド開始の待機を中止しました。"</string>
     <string name="screen_share_title">画面共有とサービスの権限</string>
-    <string name="screen_share_prompt">Android 10 以降の画面共有の確認、ユーザー補助、重ねて表示、バッテリー設定を管理します。</string>
+    <string name="screen_share_prompt">画面共有の確認、Shizuku の接続、ユーザー補助とバッテリー設定を管理します。</string>
     <string name="screen_share_guide">設定</string>
-    <string name="screen_share_methods">Shizuku で適用すると、FGA は毎回確認せず画面全体をキャプチャできます。端末によっては再度確認されます。\n\n下の項目は Android 設定で個別に変更できます。ユーザー補助の再接続に root や Shizuku は不要です。</string>
-    <string name="screen_share_allowed">全画面のキャプチャを許可済みです。Shizuku は停止できます。確認を元に戻すには Shizuku を再起動してください。</string>
+    <string name="screen_share_methods">画面共有は任意です。許可すると毎回確認せず画面全体をキャプチャできます。端末によっては再度確認されます。</string>
+    <string name="screen_share_allowed">Shizuku を停止しても全画面キャプチャの許可が残る場合があります。高速再接続と確認の復元には Shizuku を起動してください。</string>
     <string name="setup_accessibility_waiting">ユーザー補助は許可済み・未接続</string>
     <string name="setup_overlay_on">他のアプリの上に表示・許可済み</string>
     <string name="setup_overlay_off">他のアプリの上に表示・許可する</string>
@@ -1833,7 +1833,7 @@ Shizukuアプリでサービスを開始してください。
     <string name="fast_check">接続確認</string>
     <string name="fast_guide">スマホ接続手順</string>
     <string name="fast_title">Shizuku でユーザー補助を高速再接続</string>
-    <string name="fast_summary">Android 15 以降で FGA のみがユーザー補助に登録され、未接続の場合に限り、一度オフにしてオンに戻します。Shizuku の起動が必要です。</string>
+    <string name="fast_summary">メインユーザーで FGA のみが登録され未接続のとき、ユーザー補助を一度オフにしてオンに戻します。再起動後は Shizuku を起動してください。停止中は通常の接続を待ちます。</string>
     <string name="fast_steps">① Android 11 以降は PC 不要です。Shizuku をインストールし、信頼できる Wi-Fi に接続します。\n\n② ビルド番号を7回タップし、開発者向けオプションで USB デバッグとワイヤレス デバッグを有効にします。\n\n③ Shizuku の通知を許可し、ワイヤレス デバッグでペアリングを選択します。</string>
     <string name="fast_image">Shizuku のペアリングと開始ボタン。</string>
     <string name="fast_finish">④ ワイヤレス デバッグでペア設定コードを表示し、6桁のコードを Shizuku の通知に入力します。\n\n⑤ Shizuku を開始し、FGA で接続確認を押して許可します。ユーザー補助で FGA を有効にしてから高速再接続を選択してください。\n\n再起動後は Shizuku を再度開始します。root での起動も可能です。Android 10 では PC または root が必要です。</string>

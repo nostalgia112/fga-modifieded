@@ -20,6 +20,21 @@ class FastReconnectTest {
         assertEquals(fga, enabled)
     }
 
+    @Test fun retriesTransientFailuresDuringRestore() {
+        var enabled = fga
+        var reads = 0
+        var writes = 0
+        val result = refreshTapper(
+            read = { if (++reads == 2) null else enabled },
+            write = {
+                if (++writes != 2) enabled = it
+                writes != 2
+            },
+        )
+        assertTrue(result)
+        assertEquals(fga, enabled)
+    }
+
     @Test fun neverOverwritesAnotherSelectionOrRestoresAfterFailedRead() {
         for (other in listOf("other/.Service", "null", null)) {
             var enabled: String? = fga
