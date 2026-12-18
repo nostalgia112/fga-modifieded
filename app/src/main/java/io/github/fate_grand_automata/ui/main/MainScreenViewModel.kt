@@ -113,7 +113,10 @@ class MainScreenViewModel @Inject constructor(
                 !ScriptRunnerService.serviceStarted.value
 
     private val oncePerActivityStart = AtomicBoolean(false)
-    fun activityStarted() = oncePerActivityStart.set(true)
+    fun activityStarted() {
+        oncePerActivityStart.set(true)
+        if (reconnecting.value && !TapperService.serviceStarted.value) tryFastReconnect()
+    }
 
     // Activity context is needed since we can't show AlertDialog with Application context.
     fun ensureRootDir(context: Context, pickDirectory: () -> Unit): Boolean {

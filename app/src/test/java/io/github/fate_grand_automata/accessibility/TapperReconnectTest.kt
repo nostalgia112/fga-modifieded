@@ -59,6 +59,20 @@ class TapperReconnectTest {
     }
 
     @Test
+    fun foregroundRetriesABlockedBackgroundRequestOnlyOnce() {
+        Settings.Secure.putString(context.contentResolver, key, service.flattenToString())
+        val pm = context.packageManager
+        assertTrue(requestTapperReconnect(context, background = true))
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(11))
+        assertTrue(requestTapperReconnect(context))
+        assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, pm.getComponentEnabledSetting(service))
+        assertTrue(tapperWaitRemaining() > 14_000L)
+        assertTrue(requestTapperReconnect(context, background = true))
+        assertTrue(requestTapperReconnect(context))
+        assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, pm.getComponentEnabledSetting(service))
+    }
+
+    @Test
     fun homeReusesPendingRequestAndCanRetryAfterTimeoutWithoutChangingTheUsersList() {
         val enabled = "$other:${service.flattenToString()}"
         Settings.Secure.putString(context.contentResolver, key, enabled)

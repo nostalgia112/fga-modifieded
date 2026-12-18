@@ -8,11 +8,13 @@ import android.provider.Settings
 import timber.log.Timber
 
 private var reconnectDeadline = 0L
+private var backgroundRequest = false
 
 internal fun tapperWaitRemaining() = (reconnectDeadline - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
 
 internal fun clearTapperRequest() {
     reconnectDeadline = 0L
+    backgroundRequest = false
 }
 
 internal fun isTapperConfigured(context: Context): Boolean {
@@ -21,13 +23,13 @@ internal fun isTapperConfigured(context: Context): Boolean {
     return list.orEmpty().split(':').any { ComponentName.unflattenFromString(it) == service }
 }
 
-internal fun requestTapperReconnect(context: Context): Boolean {
+internal fun requestTapperReconnect(context: Context, background: Boolean = false): Boolean {
     if (TapperService.serviceStarted.value || !isTapperConfigured(context)) {
         clearTapperRequest()
         return false
     }
-    // Boot, widgets and the home screen share one pending system request.
-    if (tapperWaitRemaining() > 0) return true
+    // Some launchers block the background bind. Retry once when the user opens FGA.
+    if (tapperWaitRemaining() > 0 && (background || !backgroundRequest)) return true
 
     val service = ComponentName(context, TapperService::class.java)
     val pm = context.packageManager
@@ -38,6 +40,7 @@ internal fun requestTapperReconnect(context: Context): Boolean {
     }
     return try {
         pm.setComponentEnabledSetting(service, state, PackageManager.DONT_KILL_APP)
+        backgroundRequest = background
         reconnectDeadline = SystemClock.elapsedRealtime() + 15_000L
         true
     } catch (e: SecurityException) {

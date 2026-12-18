@@ -48,7 +48,7 @@ class AutomataApplication : Application() {
         if (Build.VERSION.SDK_INT >= 35 && !prefsCore.useShizuku.get() &&
             Settings.Secure.getInt(contentResolver, Settings.Secure.ACCESSIBILITY_ENABLED, 1) == 0
         ) {
-            requestTapperReconnect(this)
+            requestTapperReconnect(this, background = true)
         }
 
         AppCompatDelegate.setDefaultNightMode(prefsCore.appTheme.get().nightMode())
