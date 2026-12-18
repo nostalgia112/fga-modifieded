@@ -126,9 +126,14 @@ fun WidgetCaptureStartEffect(requests: WidgetLaunchRequests, running: Boolean, o
 
 /** Runs [onStart] once for a pending widget start; a service that is already running is left alone. */
 @Composable
-fun WidgetStartEffect(requests: WidgetLaunchRequests, serviceStarted: () -> Boolean, onStart: () -> Unit) {
+fun WidgetStartEffect(
+    requests: WidgetLaunchRequests,
+    serviceStarted: () -> Boolean,
+    ready: Boolean = true,
+    onStart: () -> Unit,
+) {
     val pending = requests.startPending
-    LaunchedEffect(pending) {
-        if (pending && requests.takeStart() && !serviceStarted()) onStart()
+    LaunchedEffect(pending, ready) {
+        if (pending && ready && requests.takeStart() && !serviceStarted()) onStart()
     }
 }

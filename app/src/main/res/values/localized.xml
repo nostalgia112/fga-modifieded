@@ -242,6 +242,7 @@ NOTE: You might have to use 'Show Internal Storage' in your device's file picker
     <string name="p_app_language_summary">"Only changes FGA's own screens, not the game server"</string>
     <string name="p_fine_tune_summary">"Timing, swipe and image matching settings"</string>
     <string name="p_auto_start_service_summary">"Start the service when you open FGA"</string>
+    <string name="setup_widget_auto_start">"If the widget only opens FGA after a restart, turn this on. Opening FGA from the app icon will also start the service once accessibility connects."</string>
     <string name="p_game_area_mode_summary">"Where FGO is on the screen. Only change it if FGO doesn't fill the screen."</string>
     <string name="p_thresholded_stage_counter_summary">"Another way to read the wave counter. Try it if commands are used in the wrong wave."</string>
     <string name="p_fine_tune">"Fine-tune"</string>

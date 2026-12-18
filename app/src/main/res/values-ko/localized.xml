@@ -266,6 +266,7 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="p_auto_choose_target">"대상 자동 선택"</string>
     <string name="p_auto_start_service">"서비스 자동시작"</string>
     <string name="p_auto_start_service_summary">"FGA를 열 때 서비스를 시작합니다"</string>
+    <string name="setup_widget_auto_start">"재부팅 후 위젯을 눌러도 FGA만 열리면 켜세요. 앱 아이콘으로 열 때도 접근성이 연결되면 서비스를 시작합니다."</string>
     <string name="p_battery_optimization">"배터리 최적화"</string>
     <string name="p_battery_optimization_action">"배터리 최적화 비활성화"</string>
     <string name="p_battery_optimization_description">"FGA를 구동하려면 배터리 설정의 제한을 풀어야합니다. 그러지 않으면 어느순간 갑자기 동작이 멈추게됩니다."</string>

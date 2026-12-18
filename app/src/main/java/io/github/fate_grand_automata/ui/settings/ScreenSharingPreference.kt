@@ -38,6 +38,7 @@ import io.github.fate_grand_automata.ui.icon
 import io.github.fate_grand_automata.ui.more.isIgnoringBatteryOptimizations
 import io.github.fate_grand_automata.ui.more.requestBatteryExclusion
 import io.github.fate_grand_automata.ui.prefs.Preference
+import io.github.fate_grand_automata.ui.prefs.SwitchPreference
 import io.github.fate_grand_automata.ui.prefs.remember
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -183,6 +184,10 @@ private fun ServicePermissions(prefs: PrefsCore) {
     }
 
     if (!useShizuku) {
+        prefs.autoStartService.SwitchPreference(
+            title = stringResource(R.string.p_auto_start_service),
+            summary = stringResource(R.string.setup_widget_auto_start),
+        )
         TextButton(onClick = { open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }) {
             Text(stringResource(when {
                 connected -> R.string.accessibility_status_enabled

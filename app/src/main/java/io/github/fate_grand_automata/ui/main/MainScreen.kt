@@ -109,6 +109,7 @@ fun MainScreen(
     var configured by remember { mutableStateOf(false) }
     var reconnecting by vm.reconnecting
     var pendingStart by rememberSaveable { mutableStateOf(false) }
+    var resumed by remember { mutableStateOf(false) }
 
     val accessibilityDisabledDialog = FgaDialog()
     accessibilityDisabledDialog.build {
@@ -191,16 +192,25 @@ fun MainScreen(
     }
 
     OnResume {
+        resumed = true
         configured = vm.checkConnection && isTapperConfigured(context)
         if (!configured) reconnecting = false
         if (configured && !reconnecting) reconnecting = requestTapperReconnect(context)
-        if (toggling || vm.autoStartService || pendingStart) {
+        val autoStart = vm.autoStartService
+        if (vm.widgetRequests.startPending) {
+            // The widget owns this start, even when auto-start is enabled.
+            pendingStart = false
+            toggling = false
+        } else if (toggling || autoStart || pendingStart) {
             pendingStart = false
             toggleOverlayService()
         }
     }
 
-    OnPause { reconnecting = false }
+    OnPause {
+        resumed = false
+        reconnecting = false
+    }
 
     if (reconnecting && vm.prefsCore.fastTapperReconnect.get()) {
         DisposableEffect(vm) {
@@ -218,13 +228,14 @@ fun MainScreen(
         configured = isTapperConfigured(context)
         if (pendingStart) {
             pendingStart = false
-            if (!ScriptRunnerService.serviceStarted.value) toggleOverlayService()
+            if (!vm.widgetRequests.startPending && !ScriptRunnerService.serviceStarted.value) toggleOverlayService()
         }
     }
 
     WidgetStartEffect(
         requests = vm.widgetRequests,
         serviceStarted = { ScriptRunnerService.serviceStarted.value },
+        ready = resumed && !reconnecting,
     ) {
         widgetStartDeadline = SystemClock.elapsedRealtime() + WIDGET_START_WINDOW_MS
         toggleOverlayService()

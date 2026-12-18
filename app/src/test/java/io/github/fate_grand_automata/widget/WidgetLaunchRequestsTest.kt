@@ -102,6 +102,29 @@ class WidgetLaunchRequestsTest {
         assertEquals(1, toggles)
     }
 
+    @Test fun widgetTapWaitsForReconnectAndStartsOnlyOnce() {
+        val requests = WidgetLaunchRequests()
+        var ready by androidx.compose.runtime.mutableStateOf(false)
+        var starts = 0
+        requests.requestStart()
+        compose.setContent {
+            WidgetStartEffect(requests, serviceStarted = { false }, ready = ready) { starts++ }
+        }
+        compose.runOnIdle {
+            assertEquals(0, starts)
+            assertEquals(true, requests.startPending)
+            requests.requestStart()
+            ready = true
+        }
+        compose.runOnIdle {
+            assertEquals(1, starts)
+            assertFalse(requests.startPending)
+            ready = false
+        }
+        compose.runOnIdle { ready = true }
+        compose.runOnIdle { assertEquals(1, starts) }
+    }
+
     @Test fun aRunningServiceIsNeverToggledByAWidgetStart() {
         val requests = WidgetLaunchRequests()
         var toggles = 0
