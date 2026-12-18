@@ -2,11 +2,16 @@ package io.github.fate_grand_automata.ui.settings
 
 import android.app.AppOpsManager
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Process
+import android.provider.Settings
 import android.widget.Toast
 import androidx.annotation.RequiresApi
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Text
@@ -17,14 +22,23 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.core.net.toUri
 import io.github.fate_grand_automata.R
+import io.github.fate_grand_automata.accessibility.TapperService
+import io.github.fate_grand_automata.accessibility.isTapperConfigured
 import io.github.fate_grand_automata.capture.chaldea.ChaldeaSyncClient
+import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.ui.OnResume
 import io.github.fate_grand_automata.ui.icon
+import io.github.fate_grand_automata.ui.more.isIgnoringBatteryOptimizations
+import io.github.fate_grand_automata.ui.more.requestBatteryExclusion
 import io.github.fate_grand_automata.ui.prefs.Preference
+import io.github.fate_grand_automata.ui.prefs.remember
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import rikka.shizuku.Shizuku
@@ -37,12 +51,12 @@ private fun screenSharingAllowed(context: Context): Boolean? = runCatching {
 
 @RequiresApi(Build.VERSION_CODES.Q)
 @Composable
-internal fun ScreenSharingPreference() {
+internal fun ScreenSharingPreference(prefs: PrefsCore) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var allowed by remember { mutableStateOf(screenSharingAllowed(context)) }
     var busy by remember { mutableStateOf(false) }
-    var requested by remember { mutableStateOf<Boolean?>(null) }
+    var showSetup by rememberSaveable { mutableStateOf(false) }
     OnResume { allowed = screenSharingAllowed(context) }
 
     var pending by remember { mutableStateOf<Boolean?>(null) }
@@ -97,35 +111,32 @@ internal fun ScreenSharingPreference() {
             else -> R.string.screen_share_prompt
         },
     )
-    val enabled = !busy && allowed != null
-    val openDialog = { requested = allowed == false }
+    val openDialog = { showSetup = true }
     Preference(
         title = title,
         summary = summary,
         icon = icon(R.drawable.ic_key),
-        enabled = enabled,
+        enabled = !busy,
         onClick = openDialog,
     ) {
-        FilledTonalButton(onClick = openDialog, enabled = enabled) {
-            Text(stringResource(if (allowed == true) R.string.screen_share_restore else R.string.screen_share_guide))
+        FilledTonalButton(onClick = openDialog, enabled = !busy) {
+            Text(stringResource(R.string.screen_share_guide))
         }
     }
-    requested?.let { enable ->
+    if (showSetup) {
+        val enable = allowed == false
         AlertDialog(
-            onDismissRequest = { requested = null },
-            title = { Text(if (enable) title else stringResource(R.string.screen_share_restore)) },
+            onDismissRequest = { showSetup = false },
+            title = { Text(title) },
             text = {
-                Text(
-                    if (enable) {
-                        stringResource(R.string.screen_share_methods, stringResource(R.string.p_root_screenshot))
-                    } else {
-                        summary
-                    },
-                )
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text(if (enable) stringResource(R.string.screen_share_methods) else summary)
+                    ServicePermissions(prefs)
+                }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    requested = null
+                TextButton(enabled = allowed != null, onClick = {
+                    showSetup = false
                     busy = true
                     try {
                         if (!Shizuku.pingBinder()) {
@@ -144,8 +155,50 @@ internal fun ScreenSharingPreference() {
                 }
             },
             dismissButton = {
-                TextButton(onClick = { requested = null }) { Text(stringResource(android.R.string.cancel)) }
+                TextButton(onClick = { showSetup = false }) { Text(stringResource(R.string.setup_permissions_close)) }
             },
         )
+    }
+}
+
+@Composable
+private fun ServicePermissions(prefs: PrefsCore) {
+    val context = LocalContext.current
+    val useShizuku by prefs.useShizuku.remember()
+    val connected by TapperService.serviceStarted
+    var configured by remember { mutableStateOf(isTapperConfigured(context)) }
+    var overlay by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
+    var exempt by remember { mutableStateOf(isIgnoringBatteryOptimizations(context)) }
+    OnResume {
+        configured = isTapperConfigured(context)
+        overlay = Settings.canDrawOverlays(context)
+        exempt = isIgnoringBatteryOptimizations(context)
+    }
+
+    fun open(intent: Intent) {
+        runCatching { context.startActivity(intent) }.onFailure {
+            Toast.makeText(context, R.string.setup_settings_unavailable, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    if (!useShizuku) {
+        TextButton(onClick = { open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }) {
+            Text(stringResource(when {
+                connected -> R.string.accessibility_status_enabled
+                configured -> R.string.setup_accessibility_waiting
+                else -> R.string.accessibility_status_disabled
+            }))
+        }
+    }
+    TextButton(onClick = {
+        open(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, "package:${context.packageName}".toUri()))
+    }) {
+        Text(stringResource(if (overlay) R.string.setup_overlay_on else R.string.setup_overlay_off))
+    }
+    TextButton(onClick = {
+        if (exempt) open(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+        else requestBatteryExclusion(context)
+    }) {
+        Text(stringResource(if (exempt) R.string.setup_battery_on else R.string.setup_battery_off))
     }
 }

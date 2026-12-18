@@ -3,8 +3,17 @@ package io.github.fate_grand_automata.accessibility
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.SystemClock
 import android.provider.Settings
 import timber.log.Timber
+
+private var reconnectDeadline = 0L
+
+internal fun tapperWaitRemaining() = (reconnectDeadline - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
+
+internal fun clearTapperRequest() {
+    reconnectDeadline = 0L
+}
 
 internal fun isTapperConfigured(context: Context): Boolean {
     val service = ComponentName(context, TapperService::class.java)
@@ -13,7 +22,12 @@ internal fun isTapperConfigured(context: Context): Boolean {
 }
 
 internal fun requestTapperReconnect(context: Context): Boolean {
-    if (TapperService.serviceStarted.value || !isTapperConfigured(context)) return false
+    if (TapperService.serviceStarted.value || !isTapperConfigured(context)) {
+        clearTapperRequest()
+        return false
+    }
+    // Boot, widgets and the home screen share one pending system request.
+    if (tapperWaitRemaining() > 0) return true
 
     val service = ComponentName(context, TapperService::class.java)
     val pm = context.packageManager
@@ -24,6 +38,7 @@ internal fun requestTapperReconnect(context: Context): Boolean {
     }
     return try {
         pm.setComponentEnabledSetting(service, state, PackageManager.DONT_KILL_APP)
+        reconnectDeadline = SystemClock.elapsedRealtime() + 15_000L
         true
     } catch (e: SecurityException) {
         Timber.w(e, "Cannot refresh the accessibility service")

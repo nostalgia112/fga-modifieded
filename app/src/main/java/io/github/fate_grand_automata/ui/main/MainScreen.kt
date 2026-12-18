@@ -58,6 +58,7 @@ import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.accessibility.TapperService
 import io.github.fate_grand_automata.accessibility.isTapperConfigured
 import io.github.fate_grand_automata.accessibility.requestTapperReconnect
+import io.github.fate_grand_automata.accessibility.tapperWaitRemaining
 import io.github.fate_grand_automata.capture.CaptureMainState
 import io.github.fate_grand_automata.capture.CaptureProfileRow
 import io.github.fate_grand_automata.capture.CaptureServiceButtons
@@ -201,7 +202,7 @@ fun MainScreen(
 
     LaunchedEffect(reconnecting) {
         if (!reconnecting) return@LaunchedEffect
-        withTimeoutOrNull(15_000L) {
+        withTimeoutOrNull(tapperWaitRemaining()) {
             snapshotFlow { TapperService.serviceStarted.value }.first { it }
         }
         reconnecting = false

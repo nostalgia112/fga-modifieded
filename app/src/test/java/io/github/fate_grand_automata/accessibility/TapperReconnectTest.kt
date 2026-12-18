@@ -8,6 +8,7 @@ import android.provider.Settings
 import androidx.test.core.app.ApplicationProvider
 import io.github.fate_grand_automata.util.AutomataApplication
 import io.github.fate_grand_automata.widget.WidgetRestoreReceiver
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -15,6 +16,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowSystemClock
+import java.time.Duration
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [32])
@@ -23,6 +26,8 @@ class TapperReconnectTest {
     private val service = ComponentName(context, TapperService::class.java)
     private val key = Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
     private val other = "other.app/.OtherService"
+
+    @After fun clearRequest() = clearTapperRequest()
 
     @Test
     @Config(sdk = [35])
@@ -54,12 +59,18 @@ class TapperReconnectTest {
     }
 
     @Test
-    fun registeredServiceCanRetryWithoutChangingTheUsersList() {
+    fun homeReusesPendingRequestAndCanRetryAfterTimeoutWithoutChangingTheUsersList() {
         val enabled = "$other:${service.flattenToString()}"
         Settings.Secure.putString(context.contentResolver, key, enabled)
         val pm = context.packageManager
         assertTrue(requestTapperReconnect(context))
         assertEquals(PackageManager.COMPONENT_ENABLED_STATE_ENABLED, pm.getComponentEnabledSetting(service))
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(1))
+        assertTrue(requestTapperReconnect(context))
+        assertEquals(PackageManager.COMPONENT_ENABLED_STATE_ENABLED, pm.getComponentEnabledSetting(service))
+        assertTrue(tapperWaitRemaining() in 1..14_000L)
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(14))
+        assertEquals(0L, tapperWaitRemaining())
         assertTrue(requestTapperReconnect(context))
         assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, pm.getComponentEnabledSetting(service))
         assertEquals(enabled, Settings.Secure.getString(context.contentResolver, key))

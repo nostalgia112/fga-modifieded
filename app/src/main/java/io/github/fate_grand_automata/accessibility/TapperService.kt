@@ -32,6 +32,7 @@ class TapperService : AccessibilityService() {
     }
 
     override fun onServiceConnected() {
+        clearTapperRequest()
         Timber.i("Accessibility Service bound to system")
 
         // We only want events from FGO
