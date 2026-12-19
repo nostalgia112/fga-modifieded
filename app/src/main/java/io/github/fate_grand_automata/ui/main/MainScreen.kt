@@ -195,8 +195,11 @@ fun MainScreen(
     OnResume { resumed = true }
     OnPause { resumed = false }
 
-    // A real connection cancels the delay. A resumed screen shares the original deadline.
     LaunchedEffect(resumed, accessibilityServiceStarted) {
+        if (accessibilityServiceStarted) {
+            accessibilityDisabledDialog.hide()
+            return@LaunchedEffect
+        }
         if (!resumed || !checking) return@LaunchedEffect
         if (requestTapperReconnect(context)) {
             val listener = if (vm.prefsCore.fastTapperReconnect.get() && !TapperService.serviceStarted.value) {
@@ -284,14 +287,7 @@ fun MainScreen(
         accessibilityServiceStarted = accessibilityServiceStarted,
         configured = configured,
         reconnecting = reconnecting,
-        toggleAccessibilityService = {
-            if (accessibilityServiceStarted) {
-                TapperService.instance?.disableSelf()
-                configured = false
-            } else {
-                navigate(MainScreenDestinations.AccessibilitySettings)
-            }
-        },
+        toggleAccessibilityService = { navigate(MainScreenDestinations.AccessibilitySettings) },
         events = events,
         recentRuns = recentRuns,
         topScripts = topScripts,
@@ -393,7 +389,6 @@ internal fun MainScreenContent(
                     item {
                         MainBuildStatusRow(
                             accessibilityServiceStarted,
-                            overlayServiceStarted,
                             { navigate(MainScreenDestinations.Releases) },
                             toggleAccessibilityService,
                             configured = configured,
@@ -499,7 +494,6 @@ private fun OverlayServiceToggleButton(
 @Composable
 internal fun MainBuildStatusRow(
     serviceStarted: Boolean,
-    overlayServiceStarted: Boolean,
     openBuild: () -> Unit,
     toggleService: () -> Unit,
     title: String? = null,
@@ -520,7 +514,7 @@ internal fun MainBuildStatusRow(
             }
             Surface(
                 onClick = toggleService,
-                enabled = !reconnecting && (!serviceStarted || !overlayServiceStarted),
+                enabled = !reconnecting && !serviceStarted,
                 shape = CircleShape,
                 color = if (serviceStarted) {
                     MaterialTheme.colorScheme.surfaceContainerHighest

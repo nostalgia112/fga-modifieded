@@ -1037,7 +1037,7 @@ Shizukuアプリでサービスを開始してください。
     <string name="accessibility_status_enabled">ユーザー補助サービス: 有効</string>
     <string name="accessibility_status_connecting">ユーザー補助: 接続中</string>
     <string name="accessibility_status_disconnected">ユーザー補助: 未接続</string>
-    <string name="accessibility_reconnect_failed">ユーザー補助は有効ですが、Android が FGA に接続できませんでした。設定で FGA をオフにしてから再度オンにしてください。</string>
+    <string name="accessibility_reconnect_failed">ユーザー補助は許可されていますが、現在は接続が切れています。Android のユーザー補助設定で FGA をオフにしてから再度オンにしてください。\n\n次回はアプリ全体を終了せず、FGA でサービスを停止するか、ウィジェットの ON をタップしてください。ユーザー補助の接続を保ったままフローティングボタンを閉じられます。</string>
     <string name="accessibility_status_disabled">ユーザー補助サービス: 無効</string>
     <string name="capture_log_in_progress">進行中</string>
     <string name="capture_log_delete_selected">選択削除</string>

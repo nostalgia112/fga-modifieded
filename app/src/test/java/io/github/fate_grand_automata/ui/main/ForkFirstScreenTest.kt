@@ -200,12 +200,12 @@ class ForkFirstScreenTest {
         )
     }
 
-    @Test fun theBadgeOpensReleasesAndTheStatusTogglesAccessibility() {
+    @Test fun theBadgeOpensReleasesAndConnectedAccessibilityCannotBeDisabledByATap() {
         home(accessibility = true)
         compose.onNodeWithTag("buildBadge").performClick()
         assertEquals(MainScreenDestinations.Releases, destination)
-        compose.onNodeWithTag("accessibilityStatus").assertIsEnabled().performClick()
-        assertEquals(1, accessibilityToggles)
+        compose.onNodeWithTag("accessibilityStatus").assertIsNotEnabled()
+        assertEquals(0, accessibilityToggles)
     }
 
     @Test fun authorizedServiceWaitsForARealConnection() {
