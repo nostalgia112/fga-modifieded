@@ -2,13 +2,10 @@ package io.github.fate_grand_automata.util
 
 import android.app.Application
 import android.content.Context
-import android.os.Build
-import android.provider.Settings
 import android.util.Log
 import androidx.appcompat.app.AppCompatDelegate
 import dagger.hilt.android.HiltAndroidApp
 import io.github.fate_grand_automata.accessibility.TapperService
-import io.github.fate_grand_automata.accessibility.requestTapperReconnect
 import io.github.fate_grand_automata.capture.CaptureController
 import io.github.fate_grand_automata.capture.deleteLegacyEventCache
 import io.github.fate_grand_automata.prefs.core.PrefsCore
@@ -43,13 +40,6 @@ class AutomataApplication : Application() {
 
         initLogging()
         initGlobalUiState()
-
-        // A widget can start the process before Home, even when boot delivery is restricted.
-        if (Build.VERSION.SDK_INT >= 35 && !prefsCore.useShizuku.get() &&
-            Settings.Secure.getInt(contentResolver, Settings.Secure.ACCESSIBILITY_ENABLED, 1) == 0
-        ) {
-            requestTapperReconnect(this, background = true)
-        }
 
         AppCompatDelegate.setDefaultNightMode(prefsCore.appTheme.get().nightMode())
         appThemeObserver.start(prefsCore)

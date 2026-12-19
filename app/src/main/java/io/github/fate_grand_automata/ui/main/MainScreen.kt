@@ -29,7 +29,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -38,7 +37,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
@@ -81,8 +79,7 @@ import io.github.fate_grand_automata.ui.home.useTwoColumns
 import io.github.fate_grand_automata.util.OpenDocTreePersistable
 import io.github.fate_grand_automata.widget.WidgetCaptureStartEffect
 import io.github.fate_grand_automata.widget.WidgetStartEffect
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.delay
 import rikka.shizuku.Shizuku
 
 private const val WIDGET_START_WINDOW_MS = 3 * 60_000L
@@ -107,9 +104,13 @@ fun MainScreen(
 
     val context = LocalContext.current
     var configured by remember { mutableStateOf(false) }
-    var reconnecting by vm.reconnecting
+    val accessibilityServiceStarted by TapperService.serviceStarted
     var pendingStart by rememberSaveable { mutableStateOf(false) }
     var resumed by remember { mutableStateOf(false) }
+    var checking by remember(resumed, accessibilityServiceStarted) {
+        mutableStateOf(!accessibilityServiceStarted && vm.checkConnection)
+    }
+    val reconnecting = !accessibilityServiceStarted && checking
 
     val accessibilityDisabledDialog = FgaDialog()
     accessibilityDisabledDialog.build {
@@ -191,44 +192,36 @@ fun MainScreen(
         }
     }
 
-    OnResume {
-        resumed = true
-        configured = vm.checkConnection && isTapperConfigured(context)
-        if (!configured) reconnecting = false
-        if (configured && !reconnecting) reconnecting = requestTapperReconnect(context)
-        val autoStart = vm.autoStartService
-        if (vm.widgetRequests.startPending) {
-            // The widget owns this start, even when auto-start is enabled.
-            pendingStart = false
+    OnResume { resumed = true }
+    OnPause { resumed = false }
+
+    // A real connection cancels the delay. A resumed screen shares the original deadline.
+    LaunchedEffect(resumed, accessibilityServiceStarted) {
+        if (!resumed || !checking) return@LaunchedEffect
+        if (requestTapperReconnect(context)) {
+            val listener = if (vm.prefsCore.fastTapperReconnect.get() && !TapperService.serviceStarted.value) {
+                Shizuku.OnBinderReceivedListener { vm.tryFastReconnect() }
+            } else null
+            if (listener != null) Shizuku.addBinderReceivedListenerSticky(listener)
+            try {
+                delay(tapperWaitRemaining())
+            } finally {
+                if (listener != null) Shizuku.removeBinderReceivedListener(listener)
+            }
+        }
+        configured = !TapperService.serviceStarted.value && isTapperConfigured(context)
+        checking = false
+    }
+
+    val newLaunch = vm.widgetRequests.homePending || vm.widgetRequests.startPending
+    LaunchedEffect(resumed, reconnecting, newLaunch) {
+        if (newLaunch) {
             toggling = false
-        } else if (toggling || autoStart || pendingStart) {
             pendingStart = false
-            toggleOverlayService()
-        }
-    }
-
-    OnPause {
-        resumed = false
-        reconnecting = false
-    }
-
-    if (reconnecting && vm.prefsCore.fastTapperReconnect.get()) {
-        DisposableEffect(vm) {
-            val listener = Shizuku.OnBinderReceivedListener { vm.tryFastReconnect() }
-            Shizuku.addBinderReceivedListenerSticky(listener)
-            onDispose { Shizuku.removeBinderReceivedListener(listener) }
-        }
-    }
-    LaunchedEffect(reconnecting) {
-        if (!reconnecting) return@LaunchedEffect
-        withTimeoutOrNull(tapperWaitRemaining()) {
-            snapshotFlow { TapperService.serviceStarted.value }.first { it }
-        }
-        reconnecting = false
-        configured = isTapperConfigured(context)
-        if (pendingStart) {
+        } else if (resumed && !reconnecting && (toggling || pendingStart)) {
+            toggling = false
             pendingStart = false
-            if (!vm.widgetRequests.startPending && !ScriptRunnerService.serviceStarted.value) toggleOverlayService()
+            if (!ScriptRunnerService.serviceStarted.value) toggleOverlayService()
         }
     }
 
@@ -282,8 +275,6 @@ fun MainScreen(
             if (inWindow) (context as? Activity)?.finish()
         }
     }
-    val accessibilityServiceStarted by TapperService.serviceStarted
-
     MainScreenContent(
         navigate = navigate,
         capture = capture.state,

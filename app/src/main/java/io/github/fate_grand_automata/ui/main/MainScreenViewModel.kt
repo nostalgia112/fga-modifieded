@@ -8,7 +8,6 @@ import android.os.Build
 import android.os.Process
 import android.os.UserHandle
 import android.widget.Toast
-import androidx.compose.runtime.mutableStateOf
 import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.ViewModel
@@ -18,7 +17,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.accessibility.TapperService
-import io.github.fate_grand_automata.accessibility.requestTapperReconnect
+import io.github.fate_grand_automata.accessibility.takeFastReconnect
 import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.runner.ScriptRunnerService
 import io.github.fate_grand_automata.scripts.enums.GameServers
@@ -34,7 +33,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
-import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 @HiltViewModel
@@ -48,17 +46,15 @@ class MainScreenViewModel @Inject constructor(
 ) : ViewModel() {
 
     internal val checkConnection get() = Build.VERSION.SDK_INT >= 35 && !prefsCore.useShizuku.get()
-    // Start the system rebind before MainActivity composes the home screen.
-    internal val reconnecting = mutableStateOf(checkConnection && requestTapperReconnect(context))
 
     private var fastRequest: Job? = null
 
     internal fun tryFastReconnect() {
         if (!checkConnection || !prefsCore.fastTapperReconnect.get() || fastRequest?.isActive == true ||
-            Process.myUserHandle() != UserHandle.getUserHandleForUid(0)
+            Process.myUserHandle() != UserHandle.getUserHandleForUid(0) || !takeFastReconnect()
         ) return
         fastRequest = viewModelScope.launch(Dispatchers.IO) {
-            if (!runCatching { isShizukuReady() }.getOrDefault(false)) return@launch
+            if (TapperService.serviceStarted.value || !runCatching { isShizukuReady() }.getOrDefault(false)) return@launch
             val connection = shizuku.get()
             try {
                 connection.call {
@@ -104,18 +100,6 @@ class MainScreenViewModel @Inject constructor(
                 Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
             }
         }
-    }
-
-    val autoStartService
-        get() =
-            prefsCore.autoStartService.get() &&
-                oncePerActivityStart.getAndSet(false) &&
-                !ScriptRunnerService.serviceStarted.value
-
-    private val oncePerActivityStart = AtomicBoolean(false)
-    fun activityStarted() {
-        oncePerActivityStart.set(true)
-        if (reconnecting.value && !TapperService.serviceStarted.value) tryFastReconnect()
     }
 
     // Activity context is needed since we can't show AlertDialog with Application context.

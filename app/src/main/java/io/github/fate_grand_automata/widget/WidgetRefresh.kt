@@ -73,7 +73,7 @@ class WidgetRestoreReceiver : BroadcastReceiver() {
         if (intent.action == Intent.ACTION_BOOT_COMPLETED && Build.VERSION.SDK_INT >= 35 &&
             !(app as AutomataApplication).prefsCore.useShizuku.get()
         ) {
-            requestTapperReconnect(app, background = true)
+            requestTapperReconnect(app)
         }
         io.github.fate_grand_automata.capture.CaptureController.ensureProxy(context)
         val pending = goAsync()

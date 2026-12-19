@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.provider.Settings
+import androidx.compose.runtime.MutableState
 import androidx.test.core.app.ApplicationProvider
 import io.github.fate_grand_automata.util.AutomataApplication
 import io.github.fate_grand_automata.widget.WidgetRestoreReceiver
@@ -59,33 +60,40 @@ class TapperReconnectTest {
     }
 
     @Test
-    fun foregroundRetriesABlockedBackgroundRequestOnlyOnce() {
+    fun connectedServiceSkipsBothReconnectPaths() {
         Settings.Secure.putString(context.contentResolver, key, service.flattenToString())
-        val pm = context.packageManager
-        assertTrue(requestTapperReconnect(context, background = true))
-        ShadowSystemClock.advanceBy(Duration.ofSeconds(11))
-        assertTrue(requestTapperReconnect(context))
-        assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, pm.getComponentEnabledSetting(service))
-        assertTrue(tapperWaitRemaining() > 14_000L)
-        assertTrue(requestTapperReconnect(context, background = true))
-        assertTrue(requestTapperReconnect(context))
-        assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, pm.getComponentEnabledSetting(service))
+        val connected = TapperService.serviceStarted as MutableState<Boolean>
+        connected.value = true
+        try {
+            assertFalse(requestTapperReconnect(context))
+            assertFalse(takeFastReconnect())
+            assertEquals(0L, tapperWaitRemaining())
+            assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, context.packageManager.getComponentEnabledSetting(service))
+        } finally {
+            connected.value = false
+        }
     }
 
     @Test
-    fun homeReusesPendingRequestAndCanRetryAfterTimeoutWithoutChangingTheUsersList() {
+    fun homeReusesTheOriginalDeadlineAndDoesNotRetryUntilTheNextDisconnect() {
         val enabled = "$other:${service.flattenToString()}"
         Settings.Secure.putString(context.contentResolver, key, enabled)
         val pm = context.packageManager
         assertTrue(requestTapperReconnect(context))
+        assertTrue(takeFastReconnect())
         assertEquals(PackageManager.COMPONENT_ENABLED_STATE_ENABLED, pm.getComponentEnabledSetting(service))
         ShadowSystemClock.advanceBy(Duration.ofSeconds(1))
         assertTrue(requestTapperReconnect(context))
+        assertFalse(takeFastReconnect())
         assertEquals(PackageManager.COMPONENT_ENABLED_STATE_ENABLED, pm.getComponentEnabledSetting(service))
         assertTrue(tapperWaitRemaining() in 1..14_000L)
         ShadowSystemClock.advanceBy(Duration.ofSeconds(14))
         assertEquals(0L, tapperWaitRemaining())
+        assertFalse(requestTapperReconnect(context))
+        assertFalse(takeFastReconnect())
+        clearTapperRequest()
         assertTrue(requestTapperReconnect(context))
+        assertTrue(takeFastReconnect())
         assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, pm.getComponentEnabledSetting(service))
         assertEquals(enabled, Settings.Secure.getString(context.contentResolver, key))
         assertFalse(TapperService.serviceStarted.value)

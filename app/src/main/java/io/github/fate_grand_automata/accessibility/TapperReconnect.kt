@@ -8,13 +8,19 @@ import android.provider.Settings
 import timber.log.Timber
 
 private var reconnectDeadline = 0L
-private var backgroundRequest = false
+private var fastRequested = false
 
 internal fun tapperWaitRemaining() = (reconnectDeadline - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
 
 internal fun clearTapperRequest() {
     reconnectDeadline = 0L
-    backgroundRequest = false
+    fastRequested = false
+}
+
+internal fun takeFastReconnect(): Boolean {
+    if (TapperService.serviceStarted.value || fastRequested || tapperWaitRemaining() == 0L) return false
+    fastRequested = true
+    return true
 }
 
 internal fun isTapperConfigured(context: Context): Boolean {
@@ -23,13 +29,14 @@ internal fun isTapperConfigured(context: Context): Boolean {
     return list.orEmpty().split(':').any { ComponentName.unflattenFromString(it) == service }
 }
 
-internal fun requestTapperReconnect(context: Context, background: Boolean = false): Boolean {
-    if (TapperService.serviceStarted.value || !isTapperConfigured(context)) {
+internal fun requestTapperReconnect(context: Context): Boolean {
+    if (TapperService.serviceStarted.value) return false
+    if (!isTapperConfigured(context)) {
         clearTapperRequest()
         return false
     }
-    // Some launchers block the background bind. Retry once when the user opens FGA.
-    if (tapperWaitRemaining() > 0 && (background || !backgroundRequest)) return true
+    // A timeout ends the wait. Only a new connection or disabling the service resets the attempt.
+    if (reconnectDeadline != 0L) return tapperWaitRemaining() > 0
 
     val service = ComponentName(context, TapperService::class.java)
     val pm = context.packageManager
@@ -40,7 +47,6 @@ internal fun requestTapperReconnect(context: Context, background: Boolean = fals
     }
     return try {
         pm.setComponentEnabledSetting(service, state, PackageManager.DONT_KILL_APP)
-        backgroundRequest = background
         reconnectDeadline = SystemClock.elapsedRealtime() + 15_000L
         true
     } catch (e: SecurityException) {

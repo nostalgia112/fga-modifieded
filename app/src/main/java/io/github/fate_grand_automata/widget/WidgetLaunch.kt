@@ -50,6 +50,8 @@ object WidgetIntents {
  * recreation never replays one: each request is handed out once by [takeStart] / [takeAccount].
  */
 class WidgetLaunchRequests {
+    var homePending by mutableStateOf(false)
+        private set
     var captureStartPending by mutableStateOf(false)
         private set
     var startPending by mutableStateOf(false)
@@ -68,6 +70,7 @@ class WidgetLaunchRequests {
     }
 
     fun takeStart(): Boolean = startPending.also { startPending = false }
+    fun takeHome(): Boolean = homePending.also { homePending = false }
     fun takeCaptureStart(): Boolean = captureStartPending.also { captureStartPending = false }
     fun takeAccount(): String? = accountPending.also { accountPending = null }
 
@@ -85,6 +88,13 @@ class WidgetLaunchRequests {
         intent.removeExtra(WidgetIntents.EXTRA_WIDGET_CAPTURE_START)
         intent.removeExtra(WidgetIntents.EXTRA_OPEN_ACCOUNT)
         if (restored) return
+        homePending = intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_LAUNCHER)
+        if (homePending) {
+            startPending = false
+            captureStartPending = false
+            accountPending = null
+            return
+        }
         if (start) requestStart()
         if (captureStart) requestCaptureStart()
         if (account != null) requestAccount(account)
@@ -99,8 +109,10 @@ fun WidgetStartNavigationEffect(
     showMain: () -> Unit,
 ) {
     val pending = requests.startPending
-    LaunchedEffect(pending) {
-        if (pending) {
+    LaunchedEffect(pending, requests.homePending) {
+        if (requests.takeHome()) {
+            if (!onboardingRequired) showMain()
+        } else if (pending) {
             if (onboardingRequired || serviceStarted()) requests.takeStart() else showMain()
         }
     }

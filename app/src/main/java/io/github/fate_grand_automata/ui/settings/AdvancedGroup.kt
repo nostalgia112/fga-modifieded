@@ -158,13 +158,6 @@ fun LazyListScope.advancedGroup(
     }
 
     item {
-        prefs.autoStartService.SwitchPreference(
-            title = stringResource(R.string.p_auto_start_service),
-            icon = icon(R.drawable.ic_launch),
-        )
-    }
-
-    item {
         val context = LocalContext.current
         Preference(
             title = stringResource(R.string.p_battery_optimization_action),

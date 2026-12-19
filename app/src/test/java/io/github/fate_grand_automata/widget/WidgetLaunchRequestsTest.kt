@@ -125,6 +125,28 @@ class WidgetLaunchRequestsTest {
         compose.runOnIdle { assertEquals(1, starts) }
     }
 
+    @Test fun widgetWaitSurvivesLeavingHomeAndReturningAfterConnection() {
+        val requests = WidgetLaunchRequests()
+        var home by androidx.compose.runtime.mutableStateOf(true)
+        var connected by androidx.compose.runtime.mutableStateOf(false)
+        var starts = 0
+        requests.consume(WidgetIntents.startService(context))
+        compose.setContent {
+            if (home) WidgetStartEffect(requests, serviceStarted = { false }, ready = connected) { starts++ }
+        }
+        compose.runOnIdle { home = false }
+        compose.runOnIdle { connected = true }
+        compose.runOnIdle {
+            assertEquals(0, starts)
+            assertEquals(true, requests.startPending)
+            home = true
+        }
+        compose.runOnIdle {
+            assertEquals(1, starts)
+            assertFalse(requests.startPending)
+        }
+    }
+
     @Test fun aRunningServiceIsNeverToggledByAWidgetStart() {
         val requests = WidgetLaunchRequests()
         var toggles = 0

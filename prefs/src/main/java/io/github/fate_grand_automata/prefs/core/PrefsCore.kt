@@ -98,7 +98,6 @@ class PrefsCore @Inject constructor(maker: PrefMaker, @param:ApplicationContext 
     val hidePlayButton = maker.bool("hide_play_button")
     val debugMode = maker.bool("debug_mode")
     val supportReaderDiagnostics = maker.bool("support_reader_diagnostics")
-    val autoStartService = maker.bool("auto_start_service")
     val checkForUpdates = maker.bool("check_for_updates", true)
     val updateAutomatically = maker.bool("update_automatically", true)
     val updateOnMobileData = maker.bool("update_on_mobile_data", false)
