@@ -16,6 +16,35 @@ import kotlin.test.assertTrue
 @Config(sdk = [32])
 class ChaldeaSyncClientTest {
     @Test
+    fun combinedSetupOnlyAppliesSelectedChanges() = runBlocking {
+        val calls = mutableListOf<String>()
+        var canGrant = true
+        val service = object : IChaldeaSyncService by ChaldeaSyncService() {
+            override fun grantReconnectPermission(): Boolean {
+                calls.add("reconnect")
+                return canGrant
+            }
+            override fun setScreenSharing(enabled: Boolean): Boolean {
+                calls.add("sharing=$enabled")
+                return true
+            }
+        }
+        val session = ChaldeaSyncClient.Session(service) {}
+        assertTrue(session.applyServiceSettings(reconnect = true, sharing = null))
+        assertEquals(listOf("reconnect"), calls)
+        calls.clear()
+        assertTrue(session.applyServiceSettings(reconnect = true, sharing = true))
+        assertEquals(listOf("reconnect", "sharing=true"), calls)
+        calls.clear()
+        assertTrue(session.applyServiceSettings(reconnect = false, sharing = false))
+        assertEquals(listOf("sharing=false"), calls)
+        calls.clear()
+        canGrant = false
+        assertFalse(session.applyServiceSettings(reconnect = true, sharing = true))
+        assertEquals(listOf("reconnect"), calls)
+    }
+
+    @Test
     fun initialSetupOnlyRequestsSecureSettingsForThisApp() {
         val commands = mutableListOf<List<String>>()
         val service = ChaldeaSyncService()

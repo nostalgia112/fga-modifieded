@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -30,6 +32,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.core.net.toUri
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.accessibility.TapperService
+import io.github.fate_grand_automata.accessibility.clearTapperRequest
+import io.github.fate_grand_automata.accessibility.hasReconnectPermission
 import io.github.fate_grand_automata.accessibility.isTapperConfigured
 import io.github.fate_grand_automata.capture.chaldea.ChaldeaSyncClient
 import io.github.fate_grand_automata.prefs.core.PrefsCore
@@ -54,25 +58,33 @@ private fun screenSharingAllowed(context: Context): Boolean? = runCatching {
 internal fun ScreenSharingPreference(prefs: PrefsCore) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var granted by remember { mutableStateOf(hasReconnectPermission(context)) }
     var allowed by remember { mutableStateOf(screenSharingAllowed(context)) }
-    var busy by remember { mutableStateOf(false) }
     var showSetup by rememberSaveable { mutableStateOf(false) }
-    OnResume { allowed = screenSharingAllowed(context) }
+    var reconnect by rememberSaveable { mutableStateOf(false) }
+    var sharing by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    var pending by rememberSaveable { mutableStateOf(false) }
+    var applying by remember { mutableStateOf(false) }
+    val busy = pending || applying
 
-    var pending by remember { mutableStateOf<Boolean?>(null) }
+    fun refresh() {
+        granted = hasReconnectPermission(context)
+        allowed = screenSharingAllowed(context)
+    }
+    OnResume { refresh() }
 
     fun failed(message: Int = R.string.screen_share_failed) {
-        pending = null
-        busy = false
+        pending = false
         Toast.makeText(context, message, Toast.LENGTH_LONG).show()
     }
 
-    fun applySetting(enable: Boolean) {
+    fun applySettings() {
+        applying = true
         scope.launch {
             val success = try {
                 val session = ChaldeaSyncClient(context).open() ?: return@launch failed()
                 try {
-                    session.setScreenSharing(enable)
+                    session.applyServiceSettings(reconnect, sharing)
                 } finally {
                     session.close()
                 }
@@ -80,22 +92,24 @@ internal fun ScreenSharingPreference(prefs: PrefsCore) {
                 throw e
             } catch (_: Exception) {
                 false
+            } finally {
+                applying = false
+                refresh()
             }
-            allowed = screenSharingAllowed(context)
-            busy = false
+            if (reconnect && granted) clearTapperRequest()
             when {
-                allowed != enable -> failed()
-                !success -> failed(R.string.screen_share_save_failed)
+                reconnect && !granted -> failed(R.string.reconnect_setup_failed)
+                sharing != null && allowed != sharing -> failed()
+                sharing != null && !success -> failed(R.string.screen_share_save_failed)
             }
         }
     }
 
     DisposableEffect(context) {
         val listener = Shizuku.OnRequestPermissionResultListener { code, result ->
-            val enable = pending
-            if (code == 3552 && enable != null) {
-                pending = null
-                if (result == PackageManager.PERMISSION_GRANTED) applySetting(enable) else failed(R.string.shizuku_permission_denied)
+            if (code == 3552 && pending) {
+                pending = false
+                if (result == PackageManager.PERMISSION_GRANTED) applySettings() else failed(R.string.shizuku_permission_denied)
             }
         }
         Shizuku.addRequestPermissionResultListener(listener)
@@ -103,18 +117,23 @@ internal fun ScreenSharingPreference(prefs: PrefsCore) {
     }
 
     val title = stringResource(R.string.screen_share_title)
-    val summary = stringResource(
-        when {
-            busy -> R.string.screen_share_busy
-            allowed == null -> R.string.screen_share_failed
-            allowed == true -> R.string.screen_share_allowed
-            else -> R.string.screen_share_prompt
+    val reconnectStatus = stringResource(if (granted) R.string.reconnect_setup_done else R.string.reconnect_setup_incomplete)
+    val sharingStatus = stringResource(
+        when (allowed) {
+            null -> R.string.screen_share_failed
+            true -> R.string.screen_share_allowed
+            false -> R.string.screen_share_prompt
         },
     )
-    val openDialog = { showSetup = true }
+    val openDialog = {
+        refresh()
+        reconnect = false
+        sharing = null
+        showSetup = true
+    }
     Preference(
         title = title,
-        summary = summary,
+        summary = if (busy) stringResource(R.string.screen_share_busy) else "$reconnectStatus\n$sharingStatus",
         icon = icon(R.drawable.ic_key),
         enabled = !busy,
         onClick = openDialog,
@@ -124,35 +143,58 @@ internal fun ScreenSharingPreference(prefs: PrefsCore) {
         }
     }
     if (showSetup) {
-        val enable = allowed == false
+        val requestReconnect = reconnect && !granted
+        val changeSharing = sharing != null && allowed != null && sharing != allowed
         AlertDialog(
             onDismissRequest = { showSetup = false },
             title = { Text(title) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    ShizukuSetup(prefs)
-                    Text(if (enable) stringResource(R.string.screen_share_methods) else summary)
+                    Text(stringResource(R.string.service_setup_intro))
+                    ShizukuSetup(prefs, showAlternative = !granted && !requestReconnect)
+                    Preference(
+                        title = reconnectStatus,
+                        summary = stringResource(if (granted) R.string.reconnect_setup_ready else R.string.reconnect_setup_detail),
+                        onClick = if (granted) null else ({ reconnect = !reconnect }),
+                    ) {
+                        Checkbox(checked = granted || reconnect, onCheckedChange = { reconnect = it }, enabled = !granted)
+                    }
+                    val skipPrompt = sharing ?: (allowed == true)
+                    Preference(
+                        title = stringResource(R.string.screen_share_skip),
+                        summary = when {
+                            allowed == null -> sharingStatus
+                            changeSharing && !skipPrompt -> stringResource(R.string.screen_share_restore)
+                            else -> stringResource(R.string.screen_share_methods)
+                        },
+                        enabled = allowed != null,
+                        onClick = { sharing = !skipPrompt },
+                    ) {
+                        Checkbox(checked = skipPrompt, onCheckedChange = { sharing = it }, enabled = allowed != null)
+                    }
+                    HorizontalDivider()
                     ServicePermissions(prefs)
                 }
             },
             confirmButton = {
-                TextButton(enabled = allowed != null, onClick = {
+                TextButton(enabled = requestReconnect || changeSharing, onClick = {
+                    reconnect = requestReconnect
+                    if (!changeSharing) sharing = null
                     showSetup = false
-                    busy = true
                     try {
                         if (!Shizuku.pingBinder()) {
                             failed(R.string.shizuku_not_running)
                         } else if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) {
-                            applySetting(enable)
+                            applySettings()
                         } else {
-                            pending = enable
+                            pending = true
                             Shizuku.requestPermission(3552)
                         }
                     } catch (_: Exception) {
-                        failed()
+                        failed(R.string.shizuku_not_running)
                     }
                 }) {
-                    Text(stringResource(if (enable) R.string.screen_share_apply else R.string.screen_share_restore))
+                    Text(stringResource(R.string.screen_share_apply))
                 }
             },
             dismissButton = {
