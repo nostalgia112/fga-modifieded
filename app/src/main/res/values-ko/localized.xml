@@ -1971,6 +1971,12 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="command_start_priority_title">조건 %1$d 카드 우선</string>
     <string name="command_start_label_target">대상 서번트</string>
     <string name="command_start_label_cards">카드</string>
+    <string name="reconnect_setup_button">초기 설정</string>
+    <string name="reconnect_setup_incomplete">접근성 재연결 · 설정 미완료</string>
+    <string name="reconnect_setup_done">접근성 재연결 · 설정 완료</string>
+    <string name="reconnect_setup_detail">Shizuku로 FGA에 시스템 보안 설정 변경 권한을 부여합니다. 이미 허용한 FGA 접근성만 다시 연결하며 화면 공유 권한은 변경하지 않습니다.</string>
+    <string name="reconnect_setup_ready">Shizuku를 꺼도 FGA 접근성 재연결을 시도합니다. Android에서 FGA 접근성을 먼저 허용하세요.</string>
+    <string name="reconnect_setup_failed">시스템 설정 변경 권한을 받지 못했습니다. Shizuku 연결과 FGA 권한을 확인하세요.</string>
     <string name="screen_share_title">화면 공유 및 서비스 권한</string>
     <string name="screen_share_prompt">화면 공유 확인창 생략, Shizuku 연결 확인, 접근성 및 배터리 설정을 관리합니다.</string>
     <string name="screen_share_guide">설정</string>

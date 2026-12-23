@@ -1,5 +1,7 @@
 package io.github.fate_grand_automata.accessibility
 
+import android.Manifest
+import android.app.Application
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -9,13 +11,16 @@ import androidx.compose.runtime.MutableState
 import androidx.test.core.app.ApplicationProvider
 import io.github.fate_grand_automata.util.AutomataApplication
 import io.github.fate_grand_automata.widget.WidgetRestoreReceiver
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowSystemClock
 import java.time.Duration
@@ -28,7 +33,26 @@ class TapperReconnectTest {
     private val key = Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
     private val other = "other.app/.OtherService"
 
+    @Before fun startWithoutSetup() {
+        shadowOf(context.applicationContext as Application).denyPermissions(Manifest.permission.WRITE_SECURE_SETTINGS)
+    }
+
     @After fun clearRequest() = clearTapperRequest()
+
+    @Test fun secureSetupUsesOnlyDirectReconnectEvenWithOtherServicesEnabled() = runBlocking {
+        val enabled = "$other:${service.flattenToString()}"
+        Settings.Secure.putString(context.contentResolver, key, enabled)
+        Settings.Secure.putInt(context.contentResolver, Settings.Secure.ACCESSIBILITY_ENABLED, 1)
+        shadowOf(context.applicationContext as Application).grantPermissions(Manifest.permission.WRITE_SECURE_SETTINGS)
+        assertTrue(hasReconnectPermission(context))
+        assertTrue(requestTapperReconnect(context))
+        assertTrue(requestTapperReconnect(context))
+        awaitTapperRestore()
+        assertFalse(takeFastReconnect())
+        assertEquals(enabled, Settings.Secure.getString(context.contentResolver, key))
+        assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, context.packageManager.getComponentEnabledSetting(service))
+        assertFalse(TapperService.serviceStarted.value)
+    }
 
     @Test
     @Config(sdk = [35])
@@ -61,6 +85,7 @@ class TapperReconnectTest {
 
     @Test
     fun connectedServiceSkipsBothReconnectPaths() {
+        shadowOf(context.applicationContext as Application).grantPermissions(Manifest.permission.WRITE_SECURE_SETTINGS)
         Settings.Secure.putString(context.contentResolver, key, service.flattenToString())
         val connected = TapperService.serviceStarted as MutableState<Boolean>
         connected.value = true

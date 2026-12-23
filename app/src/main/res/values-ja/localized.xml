@@ -1813,6 +1813,12 @@ Shizukuアプリでサービスを開始してください。
     <string name="command_start_join_and">" かつ "</string>
     <string name="command_start_join_or">" または "</string>
     <string name="command_start_targets_unavailable">"条件の対象位置にサーヴァントがいません。コマンド開始の待機を中止しました。"</string>
+    <string name="reconnect_setup_button">初期設定</string>
+    <string name="reconnect_setup_incomplete">ユーザー補助の再接続 · 設定未完了</string>
+    <string name="reconnect_setup_done">ユーザー補助の再接続 · 設定完了</string>
+    <string name="reconnect_setup_detail">Shizuku で FGA にシステムのセキュリティ設定を変更する権限を付与します。許可済みの FGA のユーザー補助だけを再接続し、画面共有の権限は変更しません。</string>
+    <string name="reconnect_setup_ready">Shizuku の停止後も再接続を試みます。先に Android のユーザー補助で FGA を許可してください。</string>
+    <string name="reconnect_setup_failed">設定変更の権限を取得できませんでした。Shizuku の接続と FGA の許可を確認してください。</string>
     <string name="screen_share_title">画面共有とサービスの権限</string>
     <string name="screen_share_prompt">画面共有の確認、Shizuku の接続、ユーザー補助とバッテリー設定を管理します。</string>
     <string name="screen_share_guide">設定</string>

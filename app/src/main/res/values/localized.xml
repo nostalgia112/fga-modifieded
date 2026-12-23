@@ -2009,6 +2009,12 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="command_start_priority_title">Condition %1$d card priority</string>
     <string name="command_start_label_target">Target servant</string>
     <string name="command_start_label_cards">Cards</string>
+    <string name="reconnect_setup_button">Initial setup</string>
+    <string name="reconnect_setup_incomplete">Accessibility reconnect · Setup incomplete</string>
+    <string name="reconnect_setup_done">Accessibility reconnect · Setup complete</string>
+    <string name="reconnect_setup_detail">Use Shizuku to let FGA change secure system settings. FGA reconnects only its own enabled accessibility service. Screen sharing permission stays unchanged.</string>
+    <string name="reconnect_setup_ready">FGA can request reconnection after Shizuku stops. Enable FGA in Android accessibility settings first.</string>
+    <string name="reconnect_setup_failed">Permission to change secure settings was not granted. Check Shizuku and its permission for FGA.</string>
     <string name="screen_share_title">Screen sharing and service permissions</string>
     <string name="screen_share_prompt">Manage screen sharing, check Shizuku and review accessibility and battery settings.</string>
     <string name="screen_share_guide">Set up</string>

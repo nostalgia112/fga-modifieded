@@ -16,6 +16,21 @@ import kotlin.test.assertTrue
 @Config(sdk = [32])
 class ChaldeaSyncClientTest {
     @Test
+    fun initialSetupOnlyRequestsSecureSettingsForThisApp() {
+        val commands = mutableListOf<List<String>>()
+        val service = ChaldeaSyncService()
+        service.processFactory = {
+            commands.add(it.toList())
+            throw java.io.IOException()
+        }
+        assertFalse(service.grantReconnectPermission())
+        assertEquals(
+            listOf(listOf("pm", "grant", "--user", "current", BuildConfig.APPLICATION_ID, "android.permission.WRITE_SECURE_SETTINGS")),
+            commands,
+        )
+    }
+
+    @Test
     fun screenSharingOnlyChangesThisPackageAndReportsCommandFailure() {
         val commands = mutableListOf<List<String>>()
         val service = ChaldeaSyncService()
@@ -54,6 +69,7 @@ class ChaldeaSyncClientTest {
 
     private fun sessionWith(response: () -> String): ChaldeaSyncClient.Session {
         val stub = object : IChaldeaSyncService.Stub() {
+            override fun grantReconnectPermission() = false
             override fun setScreenSharing(enabled: Boolean) = false
             override fun destroy() = Unit
             override fun state(): String = """{"state":"NotRunning"}"""

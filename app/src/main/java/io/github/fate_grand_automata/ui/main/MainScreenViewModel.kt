@@ -17,6 +17,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.accessibility.TapperService
+import io.github.fate_grand_automata.accessibility.hasReconnectPermission
 import io.github.fate_grand_automata.accessibility.takeFastReconnect
 import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.runner.ScriptRunnerService
@@ -42,15 +43,16 @@ class MainScreenViewModel @Inject constructor(
     val storageProvider: StorageProvider,
     val updates: UpdateCoordinator,
     private val shizuku: Lazy<ShizukuConnection>,
-    @param:ApplicationContext context: Context,
+    @param:ApplicationContext private val context: Context,
 ) : ViewModel() {
 
-    internal val checkConnection get() = Build.VERSION.SDK_INT >= 35 && !prefsCore.useShizuku.get()
+    internal val checkConnection get() =
+        !prefsCore.useShizuku.get() && (Build.VERSION.SDK_INT >= 35 || hasReconnectPermission(context))
 
     private var fastRequest: Job? = null
 
     internal fun tryFastReconnect() {
-        if (!checkConnection || !prefsCore.fastTapperReconnect.get() || fastRequest?.isActive == true ||
+        if (!checkConnection || hasReconnectPermission(context) || !prefsCore.fastTapperReconnect.get() || fastRequest?.isActive == true ||
             Process.myUserHandle() != UserHandle.getUserHandleForUid(0) || !takeFastReconnect()
         ) return
         fastRequest = viewModelScope.launch(Dispatchers.IO) {

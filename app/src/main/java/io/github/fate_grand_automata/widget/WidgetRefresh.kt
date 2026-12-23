@@ -8,6 +8,8 @@ import android.content.Intent
 import android.os.Build
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
+import io.github.fate_grand_automata.accessibility.awaitTapperRestore
+import io.github.fate_grand_automata.accessibility.hasReconnectPermission
 import io.github.fate_grand_automata.accessibility.requestTapperReconnect
 import io.github.fate_grand_automata.util.AutomataApplication
 import kotlinx.coroutines.CoroutineScope
@@ -70,7 +72,7 @@ class WidgetRestoreReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         val app = context.applicationContext
-        if (intent.action == Intent.ACTION_BOOT_COMPLETED && Build.VERSION.SDK_INT >= 35 &&
+        if (intent.action == Intent.ACTION_BOOT_COMPLETED && (Build.VERSION.SDK_INT >= 35 || hasReconnectPermission(app)) &&
             !(app as AutomataApplication).prefsCore.useShizuku.get()
         ) {
             requestTapperReconnect(app)
@@ -79,6 +81,7 @@ class WidgetRestoreReceiver : BroadcastReceiver() {
         val pending = goAsync()
         WidgetRefresh.scope.launch {
             try {
+                awaitTapperRestore()
                 WidgetRefresh.updatePlaced(app)
             } finally {
                 pending?.finish()

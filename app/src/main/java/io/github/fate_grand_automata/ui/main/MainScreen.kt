@@ -55,6 +55,7 @@ import com.google.accompanist.permissions.rememberPermissionState
 import io.github.fate_grand_automata.BuildConfig
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.accessibility.TapperService
+import io.github.fate_grand_automata.accessibility.hasReconnectPermission
 import io.github.fate_grand_automata.accessibility.isTapperConfigured
 import io.github.fate_grand_automata.accessibility.requestTapperReconnect
 import io.github.fate_grand_automata.accessibility.tapperWaitRemaining
@@ -103,8 +104,8 @@ fun MainScreen(
     var widgetTrackerPending by remember { mutableStateOf(false) }
 
     val context = LocalContext.current
-    var configured by remember { mutableStateOf(false) }
     val accessibilityServiceStarted by TapperService.serviceStarted
+    var configured by remember { mutableStateOf(!accessibilityServiceStarted && isTapperConfigured(context)) }
     var pendingStart by rememberSaveable { mutableStateOf(false) }
     var resumed by remember { mutableStateOf(false) }
     var checking by remember(resumed, accessibilityServiceStarted) {
@@ -173,9 +174,11 @@ fun MainScreen(
             requestNotifications = requestNotifications,
             showOverlayDisabled = { overlayDisabledDialog.show() },
             showAccessibilityDisabled = {
-                if (reconnecting) {
+                if (reconnecting || (vm.checkConnection && requestTapperReconnect(context))) {
                     pendingStart = true
+                    checking = true
                 } else {
+                    configured = isTapperConfigured(context)
                     accessibilityDisabledDialog.show()
                 }
             },
@@ -195,14 +198,20 @@ fun MainScreen(
     OnResume { resumed = true }
     OnPause { resumed = false }
 
-    LaunchedEffect(resumed, accessibilityServiceStarted) {
+    LaunchedEffect(resumed, accessibilityServiceStarted, checking) {
         if (accessibilityServiceStarted) {
             accessibilityDisabledDialog.hide()
             return@LaunchedEffect
         }
-        if (!resumed || !checking) return@LaunchedEffect
+        if (!resumed) return@LaunchedEffect
+        if (!checking) {
+            configured = isTapperConfigured(context)
+            return@LaunchedEffect
+        }
         if (requestTapperReconnect(context)) {
-            val listener = if (vm.prefsCore.fastTapperReconnect.get() && !TapperService.serviceStarted.value) {
+            val listener = if (!TapperService.serviceStarted.value && !hasReconnectPermission(context) &&
+                vm.prefsCore.fastTapperReconnect.get()
+            ) {
                 Shizuku.OnBinderReceivedListener { vm.tryFastReconnect() }
             } else null
             if (listener != null) Shizuku.addBinderReceivedListenerSticky(listener)
