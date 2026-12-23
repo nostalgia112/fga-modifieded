@@ -1,5 +1,7 @@
 package io.github.fate_grand_automata.widget
 
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -8,6 +10,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.ui.main.MainActivity
 
 /** The intents the home-screen widgets send to [MainActivity]. */
@@ -49,7 +52,7 @@ object WidgetIntents {
  * Requests carried by widget taps into the main activity. Held by the view model so rotation or
  * recreation never replays one: each request is handed out once by [takeStart] / [takeAccount].
  */
-class WidgetLaunchRequests {
+class WidgetLaunchRequests(private val context: Context? = null) {
     var homePending by mutableStateOf(false)
         private set
     var captureStartPending by mutableStateOf(false)
@@ -74,6 +77,20 @@ class WidgetLaunchRequests {
     fun takeCaptureStart(): Boolean = captureStartPending.also { captureStartPending = false }
     fun takeAccount(): String? = accountPending.also { accountPending = null }
 
+    private fun isLoadingServiceWidget(intent: Intent): Boolean {
+        val context = context ?: return false
+        val bounds = intent.sourceBounds ?: return false
+        if (intent.`package` != null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return false
+        val launcherFlags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED
+        if (intent.flags and launcherFlags != launcherFlags) return false
+        val resources = context.resources
+        if (bounds.width() != resources.getDimensionPixelSize(R.dimen.widget_service_loading_width) ||
+            bounds.height() != resources.getDimensionPixelSize(R.dimen.widget_service_loading_height)
+        ) return false
+        val receiver = ComponentName(context, ServiceWidgetReceiver::class.java)
+        return AppWidgetManager.getInstance(context).getAppWidgetIds(receiver).isNotEmpty()
+    }
+
     /**
      * Reads the widget extras of a freshly delivered [intent] and removes them, so the same intent
      * is never read twice. A [restored] activity (recreated from saved state) keeps the original
@@ -88,13 +105,14 @@ class WidgetLaunchRequests {
         intent.removeExtra(WidgetIntents.EXTRA_WIDGET_CAPTURE_START)
         intent.removeExtra(WidgetIntents.EXTRA_OPEN_ACCOUNT)
         if (restored) return
-        homePending = intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_LAUNCHER)
-        if (homePending) {
-            startPending = false
+        if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_LAUNCHER)) {
+            startPending = isLoadingServiceWidget(intent)
+            homePending = !startPending
             captureStartPending = false
             accountPending = null
             return
         }
+        homePending = false
         if (start) requestStart()
         if (captureStart) requestCaptureStart()
         if (account != null) requestAccount(account)

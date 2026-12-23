@@ -71,7 +71,7 @@ class MainScreenViewModel @Inject constructor(
         }
     }
 
-    val widgetRequests = WidgetLaunchRequests()
+    val widgetRequests = WidgetLaunchRequests(context)
 
     init {
         // init the perServerConfigs

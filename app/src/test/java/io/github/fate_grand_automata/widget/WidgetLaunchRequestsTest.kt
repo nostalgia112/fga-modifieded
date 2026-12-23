@@ -1,16 +1,24 @@
 package io.github.fate_grand_automata.widget
 
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProviderInfo
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Rect
+import android.view.LayoutInflater
+import android.widget.FrameLayout
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.core.app.ApplicationProvider
+import io.github.fate_grand_automata.R
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -23,6 +31,40 @@ class WidgetLaunchRequestsTest {
 
     @get:Rule val rules = io.github.fate_grand_automata.ui.screenshotRules(compose)
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
+
+    @Test fun loadingServiceWidgetStartsOnceButIconAndHistoryOnlyOpenHome() {
+        val requests = WidgetLaunchRequests(context)
+        val layout = context.resources.getXml(R.xml.service_widget_info).use { xml ->
+            while (xml.eventType != android.content.res.XmlResourceParser.START_TAG) xml.next()
+            xml.getAttributeResourceValue("http://schemas.android.com/apk/res/android", "initialLayout", 0)
+        }
+        val params = LayoutInflater.from(context).inflate(layout, FrameLayout(context), false).layoutParams
+        val tap = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+            .apply { sourceBounds = Rect(20, 50, 20 + params.width, 50 + params.height) }
+        requests.consume(Intent(tap))
+        assertEquals(true, requests.takeHome())
+        shadowOf(AppWidgetManager.getInstance(context)).addBoundWidget(
+            1,
+            AppWidgetProviderInfo().apply { provider = ComponentName(context, ServiceWidgetReceiver::class.java) },
+        )
+        requests.consume(Intent(tap), restored = true)
+        assertFalse(requests.takeStart())
+        requests.consume(Intent(tap))
+        assertFalse(requests.takeHome())
+        assertEquals(true, requests.takeStart())
+        assertFalse(requests.takeStart())
+        for (intent in listOf(
+            Intent(tap).setPackage(context.packageName),
+            Intent(tap).addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY),
+            Intent(tap).apply { sourceBounds = Rect(1082, 315, 1325, 483) },
+            Intent(tap).apply { sourceBounds = null },
+        )) {
+            requests.consume(intent)
+            assertEquals(true, requests.takeHome())
+            assertFalse(requests.takeStart())
+        }
+    }
 
     @Test fun startExtraIsReadOnceAndRemovedFromTheIntent() {
         val requests = WidgetLaunchRequests()
