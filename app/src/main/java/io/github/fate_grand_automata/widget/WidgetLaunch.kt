@@ -83,10 +83,13 @@ class WidgetLaunchRequests(private val context: Context? = null) {
     fun takeAccount(): String? = accountPending.also { accountPending = null }
 
     @Suppress("DEPRECATION")
-    private fun matchesWidgetSize(bounds: Rect, options: Bundle, density: Float): Boolean {
-        fun matches(width: Float, height: Float) = width > 0 && height > 0 &&
-            abs(bounds.width() - width * density) <= density &&
-            abs(bounds.height() - height * density) <= density
+    private fun matchesWidgetSize(bounds: Rect, options: Bundle, density: Float, useHostScale: Boolean = false): Boolean {
+        fun matches(width: Float, height: Float): Boolean {
+            if (width <= 0 || height <= 0 || bounds.isEmpty) return false
+            val scale = if (useHostScale) bounds.width() / width else density
+            return abs(bounds.width() - width * scale) <= scale &&
+                abs(bounds.height() - height * scale) <= scale
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val sizes = options.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES)
             if (!sizes.isNullOrEmpty()) return sizes.any { matches(it.width, it.height) }
@@ -110,11 +113,19 @@ class WidgetLaunchRequests(private val context: Context? = null) {
         val receiver = ComponentName(context, ServiceWidgetReceiver::class.java)
         val manager = AppWidgetManager.getInstance(context)
         val ids = manager.getAppWidgetIds(receiver)
-        if (ids.isEmpty()) return false
-        if (abs(bounds.width() - resources.getDimensionPixelSize(R.dimen.widget_service_loading_width)) <= 1 &&
-            abs(bounds.height() - resources.getDimensionPixelSize(R.dimen.widget_service_loading_height)) <= 1
-        ) return true
-        return ids.any { matchesWidgetSize(bounds, manager.getAppWidgetOptions(it), resources.displayMetrics.density) }
+        val density = resources.displayMetrics.density
+        if (ids.isNotEmpty()) {
+            if (abs(bounds.width() - resources.getDimensionPixelSize(R.dimen.widget_service_loading_width)) <= 1 &&
+                abs(bounds.height() - resources.getDimensionPixelSize(R.dimen.widget_service_loading_height)) <= 1
+            ) return true
+            if (ids.any { matchesWidgetSize(bounds, manager.getAppWidgetOptions(it), density) }) return true
+        }
+        val accountIds = manager.getAppWidgetIds(ComponentName(context, ApWidgetReceiver::class.java))
+        return accountIds.any { id ->
+            val info = manager.getAppWidgetInfo(id) ?: return@any false
+            bounds.width() >= info.minResizeWidth &&
+                matchesWidgetSize(bounds, manager.getAppWidgetOptions(id), density, useHostScale = true)
+        } && loadWidgetSettings(context).showServiceButton
     }
 
     /**

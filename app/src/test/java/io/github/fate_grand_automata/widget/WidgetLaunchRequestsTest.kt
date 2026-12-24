@@ -34,6 +34,60 @@ class WidgetLaunchRequestsTest {
     @get:Rule val rules = io.github.fate_grand_automata.ui.screenshotRules(compose)
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
 
+    @Test
+    @Config(sdk = [32], qualifiers = "280dpi")
+    fun accountWidgetColdTapUsesLauncherDimensionsAndRespectsHiddenServiceButton() {
+        val manager = AppWidgetManager.getInstance(context)
+        val tap = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+            .apply { sourceBounds = Rect(854, 498, 1796, 636) }
+        val requests = WidgetLaunchRequests(context)
+        requests.consume(Intent(tap))
+        assertEquals(true, requests.takeHome())
+        shadowOf(manager).addBoundWidget(
+            4,
+            AppWidgetProviderInfo().apply {
+                provider = ComponentName(context, ApWidgetReceiver::class.java)
+                minResizeWidth = 315
+            },
+        )
+        val options = Bundle().apply {
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 74)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 510)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 188)
+        }
+        manager.updateAppWidgetOptions(4, options)
+        requests.consume(Intent(tap))
+        assertEquals(true, requests.takeStart())
+        options.putParcelableArrayList(
+            AppWidgetManager.OPTION_APPWIDGET_SIZES,
+            arrayListOf(SizeF(250.57628f, 188.74576f), SizeF(510.91525f, 74.84746f), SizeF(484.88135f, 74.84746f)),
+        )
+        manager.updateAppWidgetOptions(4, options)
+        requests.consume(Intent(tap))
+        assertFalse(requests.takeHome())
+        assertEquals(true, requests.takeStart())
+        assertFalse(requests.takeStart())
+        for (other in listOf(
+            Intent(tap).apply { sourceBounds = Rect(1082, 315, 1325, 483) },
+            Intent(tap).apply { sourceBounds = Rect(0, 0, 157, 23) },
+            Intent(tap).apply { sourceBounds = Rect(854, 498, 1796, 680) },
+            Intent(tap).setPackage(context.packageName),
+            Intent(tap).addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY),
+            Intent(tap).apply { sourceBounds = null },
+        )) {
+            requests.consume(other)
+            assertEquals(true, requests.takeHome())
+            assertFalse(requests.takeStart())
+        }
+        context.getSharedPreferences("${context.packageName}_preferences", Context.MODE_PRIVATE)
+            .edit().putBoolean("widget_show_service_button", false).commit()
+        requests.consume(tap)
+        assertEquals(true, requests.takeHome())
+        assertFalse(requests.takeStart())
+    }
+
     @Test fun firstTapUsesHostWidgetSizeAndWaitsForConnectionOnce() {
         val manager = AppWidgetManager.getInstance(context)
         shadowOf(manager).addBoundWidget(
