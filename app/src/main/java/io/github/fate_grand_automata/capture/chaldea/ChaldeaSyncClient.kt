@@ -99,10 +99,10 @@ class ChaldeaSyncClient(private val context: Context) {
 
     class Session internal constructor(private val service: IChaldeaSyncService, private val release: () -> Unit) :
         ChaldeaSyncSession {
-        internal suspend fun applyServiceSettings(reconnect: Boolean, sharing: Boolean?) =
+        internal suspend fun applyServiceSettings(enable: Boolean, granted: Boolean, sharingAllowed: Boolean) =
             withContext(Dispatchers.IO) {
-                if (reconnect && !service.grantReconnectPermission()) return@withContext false
-                sharing == null || service.setScreenSharing(sharing)
+                if (enable && !granted && !service.grantReconnectPermission()) return@withContext false
+                sharingAllowed == enable || service.setScreenSharing(enable)
             }
 
         override suspend fun state(): ChaldeaStateResult =

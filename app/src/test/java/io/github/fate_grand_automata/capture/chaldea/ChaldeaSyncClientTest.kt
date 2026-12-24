@@ -16,7 +16,7 @@ import kotlin.test.assertTrue
 @Config(sdk = [32])
 class ChaldeaSyncClientTest {
     @Test
-    fun combinedSetupOnlyAppliesSelectedChanges() = runBlocking {
+    fun oneSetupAppliesBothPermissionsAndOnlyFillsMissingGrants() = runBlocking {
         val calls = mutableListOf<String>()
         var canGrant = true
         val service = object : IChaldeaSyncService by ChaldeaSyncService() {
@@ -30,17 +30,22 @@ class ChaldeaSyncClientTest {
             }
         }
         val session = ChaldeaSyncClient.Session(service) {}
-        assertTrue(session.applyServiceSettings(reconnect = true, sharing = null))
-        assertEquals(listOf("reconnect"), calls)
-        calls.clear()
-        assertTrue(session.applyServiceSettings(reconnect = true, sharing = true))
+        assertTrue(session.applyServiceSettings(enable = true, granted = false, sharingAllowed = false))
         assertEquals(listOf("reconnect", "sharing=true"), calls)
         calls.clear()
-        assertTrue(session.applyServiceSettings(reconnect = false, sharing = false))
+        assertTrue(session.applyServiceSettings(enable = true, granted = true, sharingAllowed = false))
+        assertEquals(listOf("sharing=true"), calls)
+        calls.clear()
+        assertTrue(session.applyServiceSettings(enable = true, granted = false, sharingAllowed = true))
+        assertEquals(listOf("reconnect"), calls)
+        calls.clear()
+        assertTrue(session.applyServiceSettings(enable = true, granted = true, sharingAllowed = true))
+        assertTrue(calls.isEmpty())
+        assertTrue(session.applyServiceSettings(enable = false, granted = false, sharingAllowed = true))
         assertEquals(listOf("sharing=false"), calls)
         calls.clear()
         canGrant = false
-        assertFalse(session.applyServiceSettings(reconnect = true, sharing = true))
+        assertFalse(session.applyServiceSettings(enable = true, granted = false, sharingAllowed = false))
         assertEquals(listOf("reconnect"), calls)
     }
 

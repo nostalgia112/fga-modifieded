@@ -6,6 +6,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Rect
+import android.os.Bundle
+import android.util.SizeF
 import android.view.LayoutInflater
 import android.widget.FrameLayout
 import androidx.compose.runtime.getValue
@@ -31,6 +33,55 @@ class WidgetLaunchRequestsTest {
 
     @get:Rule val rules = io.github.fate_grand_automata.ui.screenshotRules(compose)
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
+
+    @Test fun firstTapUsesHostWidgetSizeAndWaitsForConnectionOnce() {
+        val manager = AppWidgetManager.getInstance(context)
+        shadowOf(manager).addBoundWidget(
+            1,
+            AppWidgetProviderInfo().apply { provider = ComponentName(context, ServiceWidgetReceiver::class.java) },
+        )
+        val density = context.resources.displayMetrics.density
+        manager.updateAppWidgetOptions(1, Bundle().apply {
+            putParcelableArrayList(
+                AppWidgetManager.OPTION_APPWIDGET_SIZES,
+                arrayListOf(SizeF(213f / density, 138f / density), SizeF(90f, 120f)),
+            )
+        })
+        val tap = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+            .apply { sourceBounds = Rect(1340, 330, 1553, 468) }
+        val requests = WidgetLaunchRequests(context)
+        requests.consume(Intent(tap).apply { sourceBounds = Rect(1082, 315, 1325, 483) })
+        assertEquals(true, requests.takeHome())
+        requests.consume(tap)
+        assertFalse(requests.takeHome())
+        var ready by androidx.compose.runtime.mutableStateOf(false)
+        var starts = 0
+        compose.setContent {
+            WidgetStartEffect(requests, serviceStarted = { false }, ready = ready) { starts++ }
+        }
+        compose.runOnIdle {
+            assertEquals(0, starts)
+            assertEquals(true, requests.startPending)
+            ready = true
+        }
+        compose.runOnIdle {
+            assertEquals(1, starts)
+            assertFalse(requests.startPending)
+        }
+    }
+
+    @Test fun startupTileSendsARealServiceStartEvenBeforeGlanceRenders() {
+        val views = startupServiceWidget(context)
+        val view = views.apply(context, FrameLayout(context))
+        assertEquals(true, view.performClick())
+        val intent = shadowOf(context.applicationContext as android.app.Application).nextStartedActivity
+        assertEquals(WidgetIntents.startService(context).action, intent.action)
+        val requests = WidgetLaunchRequests(context)
+        requests.consume(intent)
+        assertEquals(true, requests.takeStart())
+        assertFalse(requests.takeStart())
+    }
 
     @Test fun loadingServiceWidgetStartsOnceButIconAndHistoryOnlyOpenHome() {
         val requests = WidgetLaunchRequests(context)
@@ -64,6 +115,17 @@ class WidgetLaunchRequestsTest {
             assertEquals(true, requests.takeHome())
             assertFalse(requests.takeStart())
         }
+    }
+
+    @Test fun widgetActionSurvivesMissingExtrasButIsNotReplayedFromHistory() {
+        val requests = WidgetLaunchRequests(context)
+        val tap = WidgetIntents.startService(context).apply { removeExtra(WidgetIntents.EXTRA_WIDGET_START) }
+        requests.consume(Intent(tap).addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY))
+        assertFalse(requests.takeStart())
+        requests.consume(tap)
+        assertEquals(true, requests.takeStart())
+        requests.consume(tap)
+        assertFalse(requests.takeStart())
     }
 
     @Test fun startExtraIsReadOnceAndRemovedFromTheIntent() {

@@ -4,7 +4,11 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Rect
 import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.util.SizeF
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -12,13 +16,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.ui.main.MainActivity
+import kotlin.math.abs
 
 /** The intents the home-screen widgets send to [MainActivity]. */
 object WidgetIntents {
     const val EXTRA_WIDGET_START = "io.github.fate_grand_automata.extra.WIDGET_START"
     const val EXTRA_WIDGET_CAPTURE_START = "io.github.fate_grand_automata.extra.WIDGET_CAPTURE_START"
     const val EXTRA_OPEN_ACCOUNT = "io.github.fate_grand_automata.extra.OPEN_ACCOUNT"
-    private const val ACTION_WIDGET_START = "io.github.fate_grand_automata.action.WIDGET_START"
+    internal const val ACTION_WIDGET_START = "io.github.fate_grand_automata.action.WIDGET_START"
     private const val ACTION_OPEN_ACCOUNT = "io.github.fate_grand_automata.action.OPEN_ACCOUNT"
     private const val ACTION_OPEN_ACCOUNT_ITEM = "io.github.fate_grand_automata.action.OPEN_ACCOUNT_ITEM"
 
@@ -77,6 +82,24 @@ class WidgetLaunchRequests(private val context: Context? = null) {
     fun takeCaptureStart(): Boolean = captureStartPending.also { captureStartPending = false }
     fun takeAccount(): String? = accountPending.also { accountPending = null }
 
+    @Suppress("DEPRECATION")
+    private fun matchesWidgetSize(bounds: Rect, options: Bundle, density: Float): Boolean {
+        fun matches(width: Float, height: Float) = width > 0 && height > 0 &&
+            abs(bounds.width() - width * density) <= density &&
+            abs(bounds.height() - height * density) <= density
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val sizes = options.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES)
+            if (!sizes.isNullOrEmpty()) return sizes.any { matches(it.width, it.height) }
+        }
+        return matches(
+            options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH).toFloat(),
+            options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT).toFloat(),
+        ) || matches(
+            options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).toFloat(),
+            options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).toFloat(),
+        )
+    }
+
     private fun isLoadingServiceWidget(intent: Intent): Boolean {
         val context = context ?: return false
         val bounds = intent.sourceBounds ?: return false
@@ -84,11 +107,14 @@ class WidgetLaunchRequests(private val context: Context? = null) {
         val launcherFlags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED
         if (intent.flags and launcherFlags != launcherFlags) return false
         val resources = context.resources
-        if (bounds.width() != resources.getDimensionPixelSize(R.dimen.widget_service_loading_width) ||
-            bounds.height() != resources.getDimensionPixelSize(R.dimen.widget_service_loading_height)
-        ) return false
         val receiver = ComponentName(context, ServiceWidgetReceiver::class.java)
-        return AppWidgetManager.getInstance(context).getAppWidgetIds(receiver).isNotEmpty()
+        val manager = AppWidgetManager.getInstance(context)
+        val ids = manager.getAppWidgetIds(receiver)
+        if (ids.isEmpty()) return false
+        if (abs(bounds.width() - resources.getDimensionPixelSize(R.dimen.widget_service_loading_width)) <= 1 &&
+            abs(bounds.height() - resources.getDimensionPixelSize(R.dimen.widget_service_loading_height)) <= 1
+        ) return true
+        return ids.any { matchesWidgetSize(bounds, manager.getAppWidgetOptions(it), resources.displayMetrics.density) }
     }
 
     /**
@@ -98,7 +124,9 @@ class WidgetLaunchRequests(private val context: Context? = null) {
      */
     fun consume(intent: Intent?, restored: Boolean = false) {
         intent ?: return
-        val start = intent.getBooleanExtra(WidgetIntents.EXTRA_WIDGET_START, false)
+        val widgetAction = intent.action == WidgetIntents.ACTION_WIDGET_START
+        val start = widgetAction || intent.getBooleanExtra(WidgetIntents.EXTRA_WIDGET_START, false)
+        if (widgetAction) intent.action = null
         val captureStart = intent.getBooleanExtra(WidgetIntents.EXTRA_WIDGET_CAPTURE_START, false)
         val account = intent.getStringExtra(WidgetIntents.EXTRA_OPEN_ACCOUNT)
         intent.removeExtra(WidgetIntents.EXTRA_WIDGET_START)
@@ -113,7 +141,7 @@ class WidgetLaunchRequests(private val context: Context? = null) {
             return
         }
         homePending = false
-        if (start) requestStart()
+        if (start && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) requestStart()
         if (captureStart) requestCaptureStart()
         if (account != null) requestAccount(account)
     }

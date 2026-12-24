@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
@@ -61,11 +60,9 @@ internal fun ScreenSharingPreference(prefs: PrefsCore) {
     var granted by remember { mutableStateOf(hasReconnectPermission(context)) }
     var allowed by remember { mutableStateOf(screenSharingAllowed(context)) }
     var showSetup by rememberSaveable { mutableStateOf(false) }
-    var reconnect by rememberSaveable { mutableStateOf(false) }
-    var sharing by rememberSaveable { mutableStateOf<Boolean?>(null) }
-    var pending by rememberSaveable { mutableStateOf(false) }
+    var pending by rememberSaveable { mutableStateOf<Boolean?>(null) }
     var applying by remember { mutableStateOf(false) }
-    val busy = pending || applying
+    val busy = pending != null || applying
 
     fun refresh() {
         granted = hasReconnectPermission(context)
@@ -74,17 +71,20 @@ internal fun ScreenSharingPreference(prefs: PrefsCore) {
     OnResume { refresh() }
 
     fun failed(message: Int = R.string.screen_share_failed) {
-        pending = false
+        pending = null
         Toast.makeText(context, message, Toast.LENGTH_LONG).show()
     }
 
-    fun applySettings() {
+    fun applySettings(enable: Boolean) {
+        refresh()
+        val currentSharing = allowed ?: return failed()
+        val reconnect = enable && !granted
         applying = true
         scope.launch {
             val success = try {
                 val session = ChaldeaSyncClient(context).open() ?: return@launch failed()
                 try {
-                    session.applyServiceSettings(reconnect, sharing)
+                    session.applyServiceSettings(enable, granted, currentSharing)
                 } finally {
                     session.close()
                 }
@@ -99,21 +99,39 @@ internal fun ScreenSharingPreference(prefs: PrefsCore) {
             if (reconnect && granted) clearTapperRequest()
             when {
                 reconnect && !granted -> failed(R.string.reconnect_setup_failed)
-                sharing != null && allowed != sharing -> failed()
-                sharing != null && !success -> failed(R.string.screen_share_save_failed)
+                allowed != enable -> failed()
+                !success -> failed(R.string.screen_share_save_failed)
             }
         }
     }
 
     DisposableEffect(context) {
         val listener = Shizuku.OnRequestPermissionResultListener { code, result ->
-            if (code == 3552 && pending) {
-                pending = false
-                if (result == PackageManager.PERMISSION_GRANTED) applySettings() else failed(R.string.shizuku_permission_denied)
+            val enable = pending
+            if (code == 3552 && enable != null) {
+                pending = null
+                if (result == PackageManager.PERMISSION_GRANTED) applySettings(enable) else failed(R.string.shizuku_permission_denied)
             }
         }
         Shizuku.addRequestPermissionResultListener(listener)
         onDispose { Shizuku.removeRequestPermissionResultListener(listener) }
+    }
+
+    fun requestSettings(enable: Boolean) {
+        if (busy) return
+        showSetup = false
+        try {
+            if (!Shizuku.pingBinder()) {
+                failed(R.string.shizuku_not_running)
+            } else if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) {
+                applySettings(enable)
+            } else {
+                pending = enable
+                Shizuku.requestPermission(3552)
+            }
+        } catch (_: Exception) {
+            failed(R.string.shizuku_not_running)
+        }
     }
 
     val title = stringResource(R.string.screen_share_title)
@@ -127,8 +145,6 @@ internal fun ScreenSharingPreference(prefs: PrefsCore) {
     )
     val openDialog = {
         refresh()
-        reconnect = false
-        sharing = null
         showSetup = true
     }
     Preference(
@@ -143,58 +159,31 @@ internal fun ScreenSharingPreference(prefs: PrefsCore) {
         }
     }
     if (showSetup) {
-        val requestReconnect = reconnect && !granted
-        val changeSharing = sharing != null && allowed != null && sharing != allowed
+        val complete = granted && allowed == true
         AlertDialog(
             onDismissRequest = { showSetup = false },
             title = { Text(title) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    Text(stringResource(R.string.service_setup_intro))
-                    ShizukuSetup(prefs, showAlternative = !granted && !requestReconnect)
-                    Preference(
-                        title = reconnectStatus,
-                        summary = stringResource(if (granted) R.string.reconnect_setup_ready else R.string.reconnect_setup_detail),
-                        onClick = if (granted) null else ({ reconnect = !reconnect }),
-                    ) {
-                        Checkbox(checked = granted || reconnect, onCheckedChange = { reconnect = it }, enabled = !granted)
-                    }
-                    val skipPrompt = sharing ?: (allowed == true)
-                    Preference(
-                        title = stringResource(R.string.screen_share_skip),
-                        summary = when {
-                            allowed == null -> sharingStatus
-                            changeSharing && !skipPrompt -> stringResource(R.string.screen_share_restore)
-                            else -> stringResource(R.string.screen_share_methods)
-                        },
-                        enabled = allowed != null,
-                        onClick = { sharing = !skipPrompt },
-                    ) {
-                        Checkbox(checked = skipPrompt, onCheckedChange = { sharing = it }, enabled = allowed != null)
-                    }
-                    HorizontalDivider()
+                    Text(stringResource(if (complete) R.string.reconnect_setup_ready else R.string.service_setup_intro))
+                    if (!granted) Text(stringResource(R.string.reconnect_setup_detail))
+                    Text(stringResource(R.string.screen_share_methods))
+                    if (allowed == null) Text(sharingStatus)
+                    ShizukuSetup(prefs, showAlternative = !granted)
                     ServicePermissions(prefs)
+                    if (allowed == true) {
+                        HorizontalDivider()
+                        TextButton(onClick = { requestSettings(false) }) {
+                            Text(stringResource(R.string.screen_share_restore))
+                        }
+                    }
                 }
             },
             confirmButton = {
-                TextButton(enabled = requestReconnect || changeSharing, onClick = {
-                    reconnect = requestReconnect
-                    if (!changeSharing) sharing = null
-                    showSetup = false
-                    try {
-                        if (!Shizuku.pingBinder()) {
-                            failed(R.string.shizuku_not_running)
-                        } else if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) {
-                            applySettings()
-                        } else {
-                            pending = true
-                            Shizuku.requestPermission(3552)
-                        }
-                    } catch (_: Exception) {
-                        failed(R.string.shizuku_not_running)
+                if (!complete) {
+                    FilledTonalButton(enabled = allowed != null, onClick = { requestSettings(true) }) {
+                        Text(stringResource(R.string.screen_share_apply))
                     }
-                }) {
-                    Text(stringResource(R.string.screen_share_apply))
                 }
             },
             dismissButton = {
