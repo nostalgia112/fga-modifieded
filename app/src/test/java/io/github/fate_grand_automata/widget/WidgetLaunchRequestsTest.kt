@@ -124,6 +124,42 @@ class WidgetLaunchRequestsTest {
         }
     }
 
+    @Test
+    @Config(sdk = [32], qualifiers = "280dpi")
+    fun compactLoadingViewCanExtendBeyondItsVisibleCellAtLauncherDensity() {
+        val manager = AppWidgetManager.getInstance(context)
+        val requests = WidgetLaunchRequests(context)
+        val tap = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+            .apply { sourceBounds = Rect(1539, 642, 1840, 828) }
+        requests.consume(Intent(tap))
+        assertEquals(true, requests.takeHome())
+        shadowOf(manager).addBoundWidget(
+            5,
+            AppWidgetProviderInfo().apply { provider = ComponentName(context, ServiceWidgetReceiver::class.java) },
+        )
+        manager.updateAppWidgetOptions(5, Bundle().apply {
+            putParcelableArrayList(
+                AppWidgetManager.OPTION_APPWIDGET_SIZES,
+                arrayListOf(SizeF(115.52542f, 74.84746f), SizeF(109.01695f, 74.84746f)),
+            )
+        })
+        requests.consume(Intent(tap))
+        assertFalse(requests.takeHome())
+        assertEquals(true, requests.takeStart())
+        assertFalse(requests.takeStart())
+        for (other in listOf(
+            Intent(tap).apply { sourceBounds = Rect(1082, 315, 1325, 483) },
+            Intent(tap).apply { sourceBounds = Rect(0, 0, 301, 168) },
+            Intent(tap).apply { sourceBounds = Rect(0, 0, 150, 93) },
+            Intent(tap).addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY),
+        )) {
+            requests.consume(other)
+            assertEquals(true, requests.takeHome())
+            assertFalse(requests.takeStart())
+        }
+    }
+
     @Test fun firstTapUsesHostWidgetSizeAndWaitsForConnectionOnce() {
         val manager = AppWidgetManager.getInstance(context)
         shadowOf(manager).addBoundWidget(

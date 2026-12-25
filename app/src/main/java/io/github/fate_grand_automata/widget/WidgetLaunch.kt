@@ -121,9 +121,10 @@ class WidgetLaunchRequests(private val context: Context? = null) {
         val ids = manager.getAppWidgetIds(receiver)
         val density = resources.displayMetrics.density
         if (ids.isNotEmpty()) {
-            if (abs(bounds.width() - resources.getDimensionPixelSize(R.dimen.widget_service_loading_width)) <= 1 &&
-                abs(bounds.height() - resources.getDimensionPixelSize(R.dimen.widget_service_loading_height)) <= 1
-            ) return true
+            val width = resources.getDimension(R.dimen.widget_service_loading_width)
+            val height = resources.getDimension(R.dimen.widget_service_loading_height)
+            val scale = bounds.width() / width
+            if (abs(scale - 1f) <= 0.1f && abs(bounds.height() - height * scale) <= 1f) return true
             if (ids.any { matchesWidgetSize(bounds, manager.getAppWidgetOptions(it), density) }) return true
         }
         val accountIds = manager.getAppWidgetIds(ComponentName(context, ApWidgetReceiver::class.java))
