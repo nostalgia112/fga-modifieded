@@ -214,6 +214,10 @@ class ChaldeaSyncService : IChaldeaSyncService.Stub() {
         run("pm", "grant", "--user", "current", BuildConfig.APPLICATION_ID, android.Manifest.permission.WRITE_SECURE_SETTINGS).exit == 0
     }
 
+    override fun revokeReconnectPermission(): Boolean = lock.withLock {
+        run("pm", "revoke", "--user", "current", BuildConfig.APPLICATION_ID, android.Manifest.permission.WRITE_SECURE_SETTINGS).exit == 0
+    }
+
     override fun setScreenSharing(enabled: Boolean): Boolean {
         val mode = if (enabled) "allow" else "default"
         if (run("cmd", "appops", "set", BuildConfig.APPLICATION_ID, "PROJECT_MEDIA", mode).exit != 0) return false

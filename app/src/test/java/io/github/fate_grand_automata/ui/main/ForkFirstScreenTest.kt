@@ -211,7 +211,8 @@ class ForkFirstScreenTest {
     @Test fun authorizedServiceWaitsForARealConnection() {
         home(accessibility = false, configured = true, reconnecting = true)
         compose.onNodeWithText(context.getString(R.string.accessibility_status_connecting)).assertIsDisplayed()
-        compose.onNodeWithTag("accessibilityStatus").assertIsNotEnabled()
+        compose.onNodeWithTag("accessibilityStatus").assertIsEnabled().performClick()
+        assertEquals(1, accessibilityToggles)
     }
 
     @Test fun disconnectedServiceIsNotReportedAsDisabled() {

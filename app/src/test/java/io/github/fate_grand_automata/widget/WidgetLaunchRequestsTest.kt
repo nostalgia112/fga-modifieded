@@ -29,6 +29,11 @@ import kotlin.test.assertNull
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [32])
 class WidgetLaunchRequestsTest {
+    private fun enableFirstTapFix() {
+        context.getSharedPreferences("${context.packageName}_preferences", Context.MODE_PRIVATE)
+            .edit().putBoolean("widget_first_tap_fix", true).commit()
+    }
+
     private val compose = createComposeRule()
 
     @get:Rule val rules = io.github.fate_grand_automata.ui.screenshotRules(compose)
@@ -37,6 +42,7 @@ class WidgetLaunchRequestsTest {
     @Test
     @Config(sdk = [32], qualifiers = "280dpi")
     fun accountWidgetColdTapUsesLauncherDimensionsAndRespectsHiddenServiceButton() {
+        enableFirstTapFix()
         val manager = AppWidgetManager.getInstance(context)
         val tap = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
@@ -91,6 +97,7 @@ class WidgetLaunchRequestsTest {
     @Test
     @Config(sdk = [32], qualifiers = "280dpi")
     fun compactWidgetColdTapUsesLauncherDensityWithoutMatchingIcons() {
+        enableFirstTapFix()
         val manager = AppWidgetManager.getInstance(context)
         shadowOf(manager).addBoundWidget(
             5,
@@ -145,6 +152,12 @@ class WidgetLaunchRequestsTest {
             )
         })
         requests.consume(Intent(tap))
+        assertEquals(true, requests.takeHome())
+        assertFalse(requests.takeStart())
+        requests.consume(WidgetIntents.startService(context))
+        assertEquals(true, requests.takeStart())
+        enableFirstTapFix()
+        requests.consume(Intent(tap))
         assertFalse(requests.takeHome())
         assertEquals(true, requests.takeStart())
         assertFalse(requests.takeStart())
@@ -161,6 +174,7 @@ class WidgetLaunchRequestsTest {
     }
 
     @Test fun firstTapUsesHostWidgetSizeAndWaitsForConnectionOnce() {
+        enableFirstTapFix()
         val manager = AppWidgetManager.getInstance(context)
         shadowOf(manager).addBoundWidget(
             1,
@@ -210,6 +224,7 @@ class WidgetLaunchRequestsTest {
     }
 
     @Test fun loadingServiceWidgetStartsOnceButIconAndHistoryOnlyOpenHome() {
+        enableFirstTapFix()
         val requests = WidgetLaunchRequests(context)
         val layout = context.resources.getXml(R.xml.service_widget_info).use { xml ->
             while (xml.eventType != android.content.res.XmlResourceParser.START_TAG) xml.next()
@@ -353,6 +368,21 @@ class WidgetLaunchRequestsTest {
         }
         compose.runOnIdle { ready = true }
         compose.runOnIdle { assertEquals(1, starts) }
+    }
+
+    @Test fun cancellingWidgetWaitDropsTheStartEvenWhenAccessibilityConnectsLater() {
+        val requests = WidgetLaunchRequests()
+        var ready by androidx.compose.runtime.mutableStateOf(false)
+        var starts = 0
+        requests.requestStart()
+        compose.setContent {
+            WidgetStartEffect(requests, serviceStarted = { false }, ready = ready) { starts++ }
+        }
+        compose.runOnIdle {
+            requests.takeStart()
+            ready = true
+        }
+        compose.runOnIdle { assertEquals(0, starts) }
     }
 
     @Test fun widgetWaitSurvivesLeavingHomeAndReturningAfterConnection() {

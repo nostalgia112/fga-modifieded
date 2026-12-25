@@ -113,6 +113,28 @@ fun MainScreen(
     }
     val reconnecting = !accessibilityServiceStarted && checking
 
+    val waitDialog = FgaDialog()
+    fun cancelWait() {
+        vm.widgetRequests.takeStart()
+        pendingStart = false
+        toggling = false
+        widgetStartDeadline = 0L
+        checking = false
+    }
+    waitDialog.build {
+        title(stringResource(R.string.accessibility_status_connecting))
+        message(stringResource(R.string.accessibility_wait_options))
+        buttons(
+            okLabel = stringResource(R.string.accessibility_disabled_go_to_settings),
+            cancelLabel = stringResource(R.string.accessibility_cancel_wait),
+            onSubmit = {
+                cancelWait()
+                navigate(MainScreenDestinations.AccessibilitySettings)
+            },
+            onCancel = { cancelWait() },
+        )
+    }
+
     val accessibilityDisabledDialog = FgaDialog()
     accessibilityDisabledDialog.build {
         if (configured) {
@@ -199,6 +221,7 @@ fun MainScreen(
     OnPause { resumed = false }
 
     LaunchedEffect(resumed, accessibilityServiceStarted, checking) {
+        if (!reconnecting) waitDialog.hide()
         if (accessibilityServiceStarted) {
             accessibilityDisabledDialog.hide()
             return@LaunchedEffect
@@ -296,7 +319,9 @@ fun MainScreen(
         accessibilityServiceStarted = accessibilityServiceStarted,
         configured = configured,
         reconnecting = reconnecting,
-        toggleAccessibilityService = { navigate(MainScreenDestinations.AccessibilitySettings) },
+        toggleAccessibilityService = {
+            if (reconnecting) waitDialog.show() else navigate(MainScreenDestinations.AccessibilitySettings)
+        },
         events = events,
         recentRuns = recentRuns,
         topScripts = topScripts,
@@ -523,7 +548,7 @@ internal fun MainBuildStatusRow(
             }
             Surface(
                 onClick = toggleService,
-                enabled = !reconnecting && !serviceStarted,
+                enabled = !serviceStarted,
                 shape = CircleShape,
                 color = if (serviceStarted) {
                     MaterialTheme.colorScheme.surfaceContainerHighest

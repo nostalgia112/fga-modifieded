@@ -2042,6 +2042,13 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="fast_manual">Open illustrated Shizuku guide</string>
     <string name="screen_share_failed">Could not verify the setting. Check that Shizuku is running and authorized.</string>
     <string name="screen_share_busy">Applying…</string>
+    <string name="widget_first_tap_fix">Emulator first-tap correction</string>
+    <string name="widget_first_tap_risk">Use if a widget opens Home after reboot. FGA guesses from the tapped area and may also start the service when you tap the app icon or an account card.</string>
+    <string name="setup_reset">Undo initial setup</string>
+    <string name="setup_reset_warning">Start Shizuku first. This resets screen sharing to its default and revokes permission to change secure settings. Android may close FGA.</string>
+    <string name="setup_reset_failed">Could not undo all settings. Check Shizuku and the permission status.</string>
+    <string name="accessibility_wait_options">Opening settings or cancelling the wait also cancels the pending service start.</string>
+    <string name="accessibility_cancel_wait">Cancel wait</string>
     <string name="screen_share_restore">Restore screen sharing prompt</string>
     <string name="screen_share_save_failed">The permission changed but saving it could not be verified. Check the permission after restarting.</string>
 </resources>

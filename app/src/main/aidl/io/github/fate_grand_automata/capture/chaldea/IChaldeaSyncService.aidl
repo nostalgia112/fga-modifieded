@@ -31,4 +31,6 @@ interface IChaldeaSyncService {
     boolean setScreenSharing(boolean enabled) = 8;
 
     boolean grantReconnectPermission() = 9;
+
+    boolean revokeReconnectPermission() = 10;
 }

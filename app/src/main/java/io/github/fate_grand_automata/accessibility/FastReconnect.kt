@@ -15,26 +15,30 @@ internal suspend fun refreshRegisteredTapper(
     if (index < 0 || index != entries.lastIndexOf(service)) return false
     entries.removeAt(index)
     val remaining = entries.joinToString(":")
-    if (read() != original || connected() || !write(remaining)) return false
-
-    delay(100)
-    repeat(2) {
-        val latest = read() ?: return@repeat
-        if (latest == "null") return false
-        val current = if (latest.isEmpty()) mutableListOf() else latest.split(':').toMutableList()
-        if (service in current) return true
-        current.add(index.coerceAtMost(current.size), service)
-        if (read() == latest && write(current.joinToString(":")) && read()?.split(':')?.contains(service) == true) return true
+    fun restore(): Boolean {
+        repeat(2) {
+            val latest = read() ?: read() ?: return false
+            if (latest == "null") return false
+            val current = if (latest.isEmpty()) mutableListOf() else latest.split(':').toMutableList()
+            if (service in current) return true
+            current.add(index.coerceAtMost(current.size), service)
+            val updated = current.joinToString(":")
+            if (read() != latest) return@repeat
+            if (write(updated) && read()?.split(':')?.contains(service) == true) return true
+        }
+        return false
     }
-    return false
+
+    if (connected() || read() != original) return false
+    var restored = false
+    try {
+        if (!write(remaining)) return false
+        delay(100)
+    } finally {
+        restored = restore()
+    }
+    return restored
 }
 
-internal fun refreshTapper(read: () -> String?, write: (String) -> Boolean): Boolean {
-    val service = "${BuildConfig.APPLICATION_ID}/${TapperService::class.java.name}"
-    // Never touch an unregistered service, another accessibility tool or an unknown state.
-    if (read() != service) return false
-    write("")
-    if ((read() ?: read()) != "") return false
-    if (!write(service) && read() == "") write(service)
-    return read() == service
-}
+internal fun refreshTapper(read: () -> String?, write: (String) -> Boolean): Boolean =
+    kotlinx.coroutines.runBlocking { refreshRegisteredTapper(read, write) }

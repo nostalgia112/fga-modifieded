@@ -167,6 +167,7 @@ class PrefsCore @Inject constructor(maker: PrefMaker, @param:ApplicationContext 
     val widgetTheme = maker.enum("widget_theme", WidgetTheme.System) // #915
     val widgetShowLogButton = maker.bool("widget_show_log_button", true)
     val widgetDisplayStyle = maker.enum("widget_display_style", WidgetDisplayStyle.OneAccount)
+    val widgetFirstTapFix = maker.bool("widget_first_tap_fix", false)
     val widgetShowServiceButton = maker.bool("widget_show_service_button", true)
     val widgetShowServer = maker.bool("widget_show_server", false)
 

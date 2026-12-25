@@ -2,6 +2,8 @@ package io.github.fate_grand_automata.ui.more
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,8 +28,12 @@ import io.github.fate_grand_automata.widget.normalizeTransparency
 @Composable
 fun WidgetSettingsScreen(prefs: PrefsCore) {
     CappedWidth {
-        Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             Heading(stringResource(R.string.widget_settings))
+            prefs.widgetFirstTapFix.SwitchPreference(
+                title = stringResource(R.string.widget_first_tap_fix),
+                summary = stringResource(R.string.widget_first_tap_risk),
+            )
             prefs.widgetDisplayStyle.ListPreference(
                 title = stringResource(R.string.widget_settings_display_style),
                 entries = mapOf(

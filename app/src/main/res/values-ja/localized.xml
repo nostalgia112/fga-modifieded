@@ -1846,6 +1846,13 @@ Shizukuアプリでサービスを開始してください。
     <string name="fast_manual">公式の図解ガイドを開く</string>
     <string name="screen_share_failed">設定を確認できません。Shizuku 権限と端末の対応状況を確認してください。</string>
     <string name="screen_share_busy">適用中…</string>
+    <string name="widget_first_tap_fix">エミュレーター用初回タップ補正</string>
+    <string name="widget_first_tap_risk">再起動直後にウィジェットでホームだけが開く場合に使用します。タップ領域の大きさで判定するため、アプリアイコンやアカウントカードでもサービスが開始されることがあります。</string>
+    <string name="setup_reset">初期設定を解除</string>
+    <string name="setup_reset_warning">Shizuku を起動してください。画面共有を既定値に戻し、システム設定の変更権限を取り消します。FGA が終了する場合があります。</string>
+    <string name="setup_reset_failed">すべての初期設定を解除できませんでした。Shizuku と権限を確認してください。</string>
+    <string name="accessibility_wait_options">設定を開くか待機を中止すると、保留中のサービス開始も取り消されます。</string>
+    <string name="accessibility_cancel_wait">待機を中止</string>
     <string name="screen_share_restore">画面共有の確認を元に戻す</string>
     <string name="screen_share_save_failed">権限は変更されましたが、保存を確認できません。再起動後に許可状態を確認してください。</string>
 </resources>

@@ -50,6 +50,26 @@ class ChaldeaSyncClientTest {
     }
 
     @Test
+    fun resetRestoresMediaBeforeRevokingAndStopsOnError() = runBlocking {
+        val calls = mutableListOf<String>()
+        var restored = true
+        val service = object : IChaldeaSyncService by ChaldeaSyncService() {
+            override fun setScreenSharing(enabled: Boolean): Boolean {
+                calls.add("sharing=$enabled")
+                return restored
+            }
+            override fun revokeReconnectPermission() = calls.add("revoke")
+        }
+        val session = ChaldeaSyncClient.Session(service) {}
+        assertTrue(session.resetServiceSettings(granted = true))
+        assertEquals(listOf("sharing=false", "revoke"), calls)
+        calls.clear()
+        restored = false
+        assertFalse(session.resetServiceSettings(granted = true))
+        assertEquals(listOf("sharing=false"), calls)
+    }
+
+    @Test
     fun initialSetupOnlyRequestsSecureSettingsForThisApp() {
         val commands = mutableListOf<List<String>>()
         val service = ChaldeaSyncService()
@@ -57,6 +77,12 @@ class ChaldeaSyncClientTest {
             commands.add(it.toList())
             throw java.io.IOException()
         }
+        assertFalse(service.revokeReconnectPermission())
+        assertEquals(
+            listOf("pm", "revoke", "--user", "current", BuildConfig.APPLICATION_ID, "android.permission.WRITE_SECURE_SETTINGS"),
+            commands.single(),
+        )
+        commands.clear()
         assertFalse(service.grantReconnectPermission())
         assertEquals(
             listOf(listOf("pm", "grant", "--user", "current", BuildConfig.APPLICATION_ID, "android.permission.WRITE_SECURE_SETTINGS")),
@@ -103,6 +129,7 @@ class ChaldeaSyncClientTest {
 
     private fun sessionWith(response: () -> String): ChaldeaSyncClient.Session {
         val stub = object : IChaldeaSyncService.Stub() {
+            override fun revokeReconnectPermission() = false
             override fun grantReconnectPermission() = false
             override fun setScreenSharing(enabled: Boolean) = false
             override fun destroy() = Unit

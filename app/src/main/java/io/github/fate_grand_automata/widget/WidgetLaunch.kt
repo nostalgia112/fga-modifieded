@@ -111,6 +111,8 @@ class WidgetLaunchRequests(private val context: Context? = null) {
 
     private fun isLoadingServiceWidget(intent: Intent): Boolean {
         val context = context ?: return false
+        val prefs = context.getSharedPreferences("${context.packageName}_preferences", Context.MODE_PRIVATE)
+        if (!prefs.getBoolean("widget_first_tap_fix", false)) return false
         val bounds = intent.sourceBounds ?: return false
         if (intent.`package` != null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return false
         val launcherFlags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED

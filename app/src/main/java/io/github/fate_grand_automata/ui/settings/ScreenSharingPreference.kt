@@ -31,6 +31,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.core.net.toUri
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.accessibility.TapperService
+import io.github.fate_grand_automata.accessibility.awaitTapperRestore
 import io.github.fate_grand_automata.accessibility.clearTapperRequest
 import io.github.fate_grand_automata.accessibility.hasReconnectPermission
 import io.github.fate_grand_automata.accessibility.isTapperConfigured
@@ -52,6 +53,8 @@ private fun screenSharingAllowed(context: Context): Boolean? = runCatching {
     ops.unsafeCheckOpNoThrow("android:project_media", Process.myUid(), context.packageName) == AppOpsManager.MODE_ALLOWED
 }.getOrNull()
 
+private enum class SetupAction { Apply, RestorePrompt, Reset }
+
 @RequiresApi(Build.VERSION_CODES.Q)
 @Composable
 internal fun ScreenSharingPreference(prefs: PrefsCore) {
@@ -60,7 +63,7 @@ internal fun ScreenSharingPreference(prefs: PrefsCore) {
     var granted by remember { mutableStateOf(hasReconnectPermission(context)) }
     var allowed by remember { mutableStateOf(screenSharingAllowed(context)) }
     var showSetup by rememberSaveable { mutableStateOf(false) }
-    var pending by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    var pending by rememberSaveable { mutableStateOf<SetupAction?>(null) }
     var applying by remember { mutableStateOf(false) }
     val busy = pending != null || applying
 
@@ -75,16 +78,20 @@ internal fun ScreenSharingPreference(prefs: PrefsCore) {
         Toast.makeText(context, message, Toast.LENGTH_LONG).show()
     }
 
-    fun applySettings(enable: Boolean) {
+    fun applySettings(action: SetupAction) {
         refresh()
-        val currentSharing = allowed ?: return failed()
+        val enable = action == SetupAction.Apply
+        val reset = action == SetupAction.Reset
+        val currentSharing = allowed ?: if (reset) false else return failed()
         val reconnect = enable && !granted
         applying = true
         scope.launch {
             val success = try {
+                if (reset) awaitTapperRestore()
                 val session = ChaldeaSyncClient(context).open() ?: return@launch failed()
                 try {
-                    session.applyServiceSettings(enable, granted, currentSharing)
+                    if (reset) session.resetServiceSettings(granted)
+                    else session.applyServiceSettings(enable, granted, currentSharing)
                 } finally {
                     session.close()
                 }
@@ -96,8 +103,9 @@ internal fun ScreenSharingPreference(prefs: PrefsCore) {
                 applying = false
                 refresh()
             }
-            if (reconnect && granted) clearTapperRequest()
+            if ((reconnect && granted) || (reset && !granted)) clearTapperRequest()
             when {
+                reset && (granted || !success || allowed != false) -> failed(R.string.setup_reset_failed)
                 reconnect && !granted -> failed(R.string.reconnect_setup_failed)
                 allowed != enable -> failed()
                 !success -> failed(R.string.screen_share_save_failed)
@@ -107,26 +115,26 @@ internal fun ScreenSharingPreference(prefs: PrefsCore) {
 
     DisposableEffect(context) {
         val listener = Shizuku.OnRequestPermissionResultListener { code, result ->
-            val enable = pending
-            if (code == 3552 && enable != null) {
+            val action = pending
+            if (code == 3552 && action != null) {
                 pending = null
-                if (result == PackageManager.PERMISSION_GRANTED) applySettings(enable) else failed(R.string.shizuku_permission_denied)
+                if (result == PackageManager.PERMISSION_GRANTED) applySettings(action) else failed(R.string.shizuku_permission_denied)
             }
         }
         Shizuku.addRequestPermissionResultListener(listener)
         onDispose { Shizuku.removeRequestPermissionResultListener(listener) }
     }
 
-    fun requestSettings(enable: Boolean) {
+    fun requestSettings(action: SetupAction) {
         if (busy) return
         showSetup = false
         try {
             if (!Shizuku.pingBinder()) {
                 failed(R.string.shizuku_not_running)
             } else if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) {
-                applySettings(enable)
+                applySettings(action)
             } else {
-                pending = enable
+                pending = action
                 Shizuku.requestPermission(3552)
             }
         } catch (_: Exception) {
@@ -171,9 +179,16 @@ internal fun ScreenSharingPreference(prefs: PrefsCore) {
                     if (allowed == null) Text(sharingStatus)
                     ShizukuSetup(prefs, showAlternative = !granted)
                     ServicePermissions(prefs)
+                    if (granted || allowed == true) {
+                        HorizontalDivider()
+                        Text(stringResource(R.string.setup_reset_warning))
+                        TextButton(onClick = { requestSettings(SetupAction.Reset) }) {
+                            Text(stringResource(R.string.setup_reset))
+                        }
+                    }
                     if (allowed == true) {
                         HorizontalDivider()
-                        TextButton(onClick = { requestSettings(false) }) {
+                        TextButton(onClick = { requestSettings(SetupAction.RestorePrompt) }) {
                             Text(stringResource(R.string.screen_share_restore))
                         }
                     }
@@ -181,7 +196,7 @@ internal fun ScreenSharingPreference(prefs: PrefsCore) {
             },
             confirmButton = {
                 if (!complete) {
-                    FilledTonalButton(enabled = allowed != null, onClick = { requestSettings(true) }) {
+                    FilledTonalButton(enabled = allowed != null, onClick = { requestSettings(SetupAction.Apply) }) {
                         Text(stringResource(R.string.screen_share_apply))
                     }
                 }
