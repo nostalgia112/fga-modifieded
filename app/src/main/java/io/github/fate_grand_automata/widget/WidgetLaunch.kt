@@ -1,22 +1,14 @@
 package io.github.fate_grand_automata.widget
 
-import android.appwidget.AppWidgetManager
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.graphics.Rect
 import android.net.Uri
-import android.os.Build
-import android.os.Bundle
-import android.util.SizeF
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.ui.main.MainActivity
-import kotlin.math.abs
 
 /** The intents the home-screen widgets send to [MainActivity]. */
 object WidgetIntents {
@@ -82,61 +74,6 @@ class WidgetLaunchRequests(private val context: Context? = null) {
     fun takeCaptureStart(): Boolean = captureStartPending.also { captureStartPending = false }
     fun takeAccount(): String? = accountPending.also { accountPending = null }
 
-    @Suppress("DEPRECATION")
-    private fun matchesWidgetSize(bounds: Rect, options: Bundle, density: Float, accountWidget: Boolean = false): Boolean {
-        fun matches(width: Float, height: Float): Boolean {
-            if (width <= 0 || height <= 0 || bounds.isEmpty) return false
-            if (!accountWidget &&
-                abs(bounds.width() - width * density) <= density &&
-                abs(bounds.height() - height * density) <= density
-            ) {
-                return true
-            }
-            val hostScale = bounds.width() / width
-            if (!accountWidget && abs(hostScale - density) > density * 0.1f) return false
-            return abs(bounds.height() - height * hostScale) <= hostScale
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val sizes = options.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES)
-            if (!sizes.isNullOrEmpty()) return sizes.any { matches(it.width, it.height) }
-        }
-        return matches(
-            options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH).toFloat(),
-            options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT).toFloat(),
-        ) || matches(
-            options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).toFloat(),
-            options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).toFloat(),
-        )
-    }
-
-    private fun isLoadingServiceWidget(intent: Intent): Boolean {
-        val context = context ?: return false
-        val prefs = context.getSharedPreferences("${context.packageName}_preferences", Context.MODE_PRIVATE)
-        if (!prefs.getBoolean("widget_first_tap_fix", false)) return false
-        val bounds = intent.sourceBounds ?: return false
-        if (intent.`package` != null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return false
-        val launcherFlags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED
-        if (intent.flags and launcherFlags != launcherFlags) return false
-        val resources = context.resources
-        val receiver = ComponentName(context, ServiceWidgetReceiver::class.java)
-        val manager = AppWidgetManager.getInstance(context)
-        val ids = manager.getAppWidgetIds(receiver)
-        val density = resources.displayMetrics.density
-        if (ids.isNotEmpty()) {
-            val width = resources.getDimension(R.dimen.widget_service_loading_width)
-            val height = resources.getDimension(R.dimen.widget_service_loading_height)
-            val scale = bounds.width() / width
-            if (abs(scale - 1f) <= 0.1f && abs(bounds.height() - height * scale) <= 1f) return true
-            if (ids.any { matchesWidgetSize(bounds, manager.getAppWidgetOptions(it), density) }) return true
-        }
-        val accountIds = manager.getAppWidgetIds(ComponentName(context, ApWidgetReceiver::class.java))
-        return accountIds.any { id ->
-            val info = manager.getAppWidgetInfo(id) ?: return@any false
-            bounds.width() >= info.minResizeWidth &&
-                matchesWidgetSize(bounds, manager.getAppWidgetOptions(id), density, accountWidget = true)
-        } && loadWidgetSettings(context).showServiceButton
-    }
-
     /**
      * Reads the widget extras of a freshly delivered [intent] and removes them, so the same intent
      * is never read twice. A [restored] activity (recreated from saved state) keeps the original
@@ -154,7 +91,7 @@ class WidgetLaunchRequests(private val context: Context? = null) {
         intent.removeExtra(WidgetIntents.EXTRA_OPEN_ACCOUNT)
         if (restored) return
         if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_LAUNCHER)) {
-            startPending = isLoadingServiceWidget(intent)
+            startPending = context != null && isLoadingServiceWidget(context, intent)
             homePending = !startPending
             captureStartPending = false
             accountPending = null

@@ -5,7 +5,6 @@ import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import android.widget.RemoteViews
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
@@ -94,7 +93,7 @@ class WidgetRestoreReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         val app = context.applicationContext
-        if (intent.action == Intent.ACTION_BOOT_COMPLETED && (Build.VERSION.SDK_INT >= 35 || hasReconnectPermission(app)) &&
+        if (intent.action == Intent.ACTION_BOOT_COMPLETED && hasReconnectPermission(app) &&
             !(app as AutomataApplication).prefsCore.useShizuku.get()
         ) {
             requestTapperReconnect(app)

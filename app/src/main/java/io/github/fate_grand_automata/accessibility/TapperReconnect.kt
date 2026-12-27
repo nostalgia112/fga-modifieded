@@ -10,20 +10,22 @@ import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
 import timber.log.Timber
 
 private const val RECONNECT_TIMEOUT_MS = 15_000L
 private var reconnectDeadline = 0L
 private var fastRequested = false
-private var restoring: Job? = null
+private var restoring: Deferred<Boolean>? = null
 
 internal fun hasReconnectPermission(context: Context) =
     context.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED
 
-internal suspend fun awaitTapperRestore() {
-    restoring?.join()
+internal suspend fun awaitTapperRestore(): Boolean = restoring?.await() ?: false
+
+internal fun stopTapperWait() {
+    if (reconnectDeadline != 0L) reconnectDeadline = -1L
 }
 
 internal fun tapperWaitRemaining() = (reconnectDeadline - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
@@ -45,9 +47,9 @@ internal fun isTapperConfigured(context: Context): Boolean {
     return list.orEmpty().split(':').any { ComponentName.unflattenFromString(it) == service }
 }
 
-internal fun requestTapperReconnect(context: Context): Boolean {
+internal fun requestTapperReconnect(context: Context, fastAvailable: Boolean = false): Boolean {
     if (TapperService.serviceStarted.value) return false
-    if (restoring?.isActive == true) return true
+    if (restoring?.isActive == true) return tapperWaitRemaining() > 0
     if (!isTapperConfigured(context)) {
         clearTapperRequest()
         return false
@@ -59,38 +61,31 @@ internal fun requestTapperReconnect(context: Context): Boolean {
         reconnectDeadline = SystemClock.elapsedRealtime() + RECONNECT_TIMEOUT_MS
         fastRequested = true
         val app = context.applicationContext
-        restoring = CoroutineScope(Dispatchers.IO).launch {
+        restoring = CoroutineScope(Dispatchers.IO).async {
             val key = Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
             try {
                 val manager = app.getSystemService(AccessibilityManager::class.java)
                 val bound = manager?.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
                     ?.any { it.id?.let(ComponentName::unflattenFromString) == service } == true
-                if (bound || TapperService.serviceStarted.value) return@launch
+                if (bound || TapperService.serviceStarted.value) return@async true
                 val restored = refreshRegisteredTapper(
                     read = { Settings.Secure.getString(app.contentResolver, key) },
                     write = { Settings.Secure.putString(app.contentResolver, key, it) },
                     connected = { TapperService.serviceStarted.value },
                 )
                 if (!restored) Timber.w("Could not refresh FGA accessibility registration")
-            } catch (e: SecurityException) {
-                Timber.w(e, "Cannot write the accessibility service list")
+                restored
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: RuntimeException) {
+                Timber.w(e, "Cannot refresh the accessibility service list")
+                false
             }
         }
         return true
     }
 
-    val pm = context.packageManager
-    val state = when (pm.getComponentEnabledSetting(service)) {
-        PackageManager.COMPONENT_ENABLED_STATE_DEFAULT -> PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-        PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
-        else -> return false
-    }
-    return try {
-        pm.setComponentEnabledSetting(service, state, PackageManager.DONT_KILL_APP)
-        reconnectDeadline = SystemClock.elapsedRealtime() + RECONNECT_TIMEOUT_MS
-        true
-    } catch (e: SecurityException) {
-        Timber.w(e, "Cannot refresh the accessibility service")
-        false
-    }
+    if (!fastAvailable) return false
+    reconnectDeadline = SystemClock.elapsedRealtime() + RECONNECT_TIMEOUT_MS
+    return true
 }

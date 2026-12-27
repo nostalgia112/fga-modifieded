@@ -18,7 +18,9 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.accessibility.TapperService
 import io.github.fate_grand_automata.accessibility.hasReconnectPermission
+import io.github.fate_grand_automata.accessibility.requestTapperReconnect
 import io.github.fate_grand_automata.accessibility.takeFastReconnect
+import io.github.fate_grand_automata.accessibility.tapperWaitRemaining
 import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.runner.ScriptRunnerService
 import io.github.fate_grand_automata.scripts.enums.GameServers
@@ -30,7 +32,6 @@ import io.github.fate_grand_automata.util.StorageProvider
 import io.github.fate_grand_automata.util.SupportImageExtractor
 import io.github.fate_grand_automata.widget.WidgetLaunchRequests
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
@@ -46,25 +47,33 @@ class MainScreenViewModel @Inject constructor(
     @param:ApplicationContext private val context: Context,
 ) : ViewModel() {
 
-    internal val checkConnection get() =
-        !prefsCore.useShizuku.get() && (Build.VERSION.SDK_INT >= 35 || hasReconnectPermission(context))
+    internal val checkConnection get() = !prefsCore.useShizuku.get() &&
+        (hasReconnectPermission(context) || fastAvailable())
 
-    private var fastRequest: Job? = null
+    private fun fastAvailable() = Build.VERSION.SDK_INT >= 35 && prefsCore.fastTapperReconnect.get() &&
+        Process.myUserHandle() == UserHandle.getUserHandleForUid(0) &&
+        runCatching { isShizukuReady() }.getOrDefault(false)
 
-    internal fun tryFastReconnect() {
-        if (!checkConnection || hasReconnectPermission(context) || !prefsCore.fastTapperReconnect.get() || fastRequest?.isActive == true ||
-            Process.myUserHandle() != UserHandle.getUserHandleForUid(0) || !takeFastReconnect()
-        ) return
-        fastRequest = viewModelScope.launch(Dispatchers.IO) {
-            if (TapperService.serviceStarted.value || !runCatching { isShizukuReady() }.getOrDefault(false)) return@launch
+    internal fun requestReconnect(): Boolean {
+        if (TapperService.serviceStarted.value || prefsCore.useShizuku.get()) return false
+        return requestTapperReconnect(context, fastAvailable = !hasReconnectPermission(context) && fastAvailable())
+    }
+
+    internal suspend fun tryFastReconnect(): Boolean {
+        if (!takeFastReconnect()) return tapperWaitRemaining() > 0
+        return withContext(Dispatchers.IO) {
+            if (TapperService.serviceStarted.value || !fastAvailable()) return@withContext false
             val connection = shizuku.get()
             try {
                 connection.call {
-                    !TapperService.serviceStarted.value && checkConnection && prefsCore.fastTapperReconnect.get() &&
-                        it.reconnectTapper()
+                    !TapperService.serviceStarted.value && !prefsCore.useShizuku.get() &&
+                        prefsCore.fastTapperReconnect.get() && it.reconnectTapper()
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
-                Timber.w(e, "Shizuku unavailable, waiting for Android accessibility")
+                Timber.w(e, "Shizuku reconnect failed")
+                false
             } finally {
                 if (!prefsCore.useShizuku.get()) connection.disconnect()
             }

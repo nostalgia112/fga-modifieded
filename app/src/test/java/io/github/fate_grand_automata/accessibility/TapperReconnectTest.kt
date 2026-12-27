@@ -47,7 +47,7 @@ class TapperReconnectTest {
         assertTrue(hasReconnectPermission(context))
         assertTrue(requestTapperReconnect(context))
         assertTrue(requestTapperReconnect(context))
-        awaitTapperRestore()
+        assertTrue(awaitTapperRestore())
         assertFalse(takeFastReconnect())
         assertEquals(enabled, Settings.Secure.getString(context.contentResolver, key))
         assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, context.packageManager.getComponentEnabledSetting(service))
@@ -56,7 +56,7 @@ class TapperReconnectTest {
 
     @Test
     @Config(sdk = [35])
-    fun bootRequestsReconnectOnlyForConfiguredAccessibilityMode() {
+    fun bootWithoutSetupLeavesTheServiceAlone() {
         val enabled = "$other:${service.flattenToString()}"
         val shizuku = (context.applicationContext as AutomataApplication).prefsCore.useShizuku
         val receiver = WidgetRestoreReceiver()
@@ -70,7 +70,9 @@ class TapperReconnectTest {
         receiver.onReceive(context, Intent(Intent.ACTION_MY_PACKAGE_REPLACED))
         assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, pm.getComponentEnabledSetting(service))
         receiver.onReceive(context, Intent(Intent.ACTION_BOOT_COMPLETED))
-        assertEquals(PackageManager.COMPONENT_ENABLED_STATE_ENABLED, pm.getComponentEnabledSetting(service))
+        assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, pm.getComponentEnabledSetting(service))
+        assertFalse(requestTapperReconnect(context))
+        assertEquals(0L, tapperWaitRemaining())
         assertEquals(enabled, Settings.Secure.getString(context.contentResolver, key))
     }
 
@@ -100,24 +102,34 @@ class TapperReconnectTest {
     }
 
     @Test
+    fun stoppedWaitDoesNotStartAgainOnResume() {
+        Settings.Secure.putString(context.contentResolver, key, service.flattenToString())
+        assertTrue(requestTapperReconnect(context, fastAvailable = true))
+        stopTapperWait()
+        assertEquals(0L, tapperWaitRemaining())
+        assertFalse(requestTapperReconnect(context, fastAvailable = true))
+        assertFalse(takeFastReconnect())
+    }
+
+    @Test
     fun homeReusesTheOriginalDeadlineAndDoesNotRetryUntilTheNextDisconnect() {
         val enabled = "$other:${service.flattenToString()}"
         Settings.Secure.putString(context.contentResolver, key, enabled)
         val pm = context.packageManager
-        assertTrue(requestTapperReconnect(context))
+        assertTrue(requestTapperReconnect(context, fastAvailable = true))
         assertTrue(takeFastReconnect())
-        assertEquals(PackageManager.COMPONENT_ENABLED_STATE_ENABLED, pm.getComponentEnabledSetting(service))
+        assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, pm.getComponentEnabledSetting(service))
         ShadowSystemClock.advanceBy(Duration.ofSeconds(1))
-        assertTrue(requestTapperReconnect(context))
+        assertTrue(requestTapperReconnect(context, fastAvailable = true))
         assertFalse(takeFastReconnect())
-        assertEquals(PackageManager.COMPONENT_ENABLED_STATE_ENABLED, pm.getComponentEnabledSetting(service))
+        assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, pm.getComponentEnabledSetting(service))
         assertTrue(tapperWaitRemaining() in 1..14_000L)
         ShadowSystemClock.advanceBy(Duration.ofSeconds(14))
         assertEquals(0L, tapperWaitRemaining())
-        assertFalse(requestTapperReconnect(context))
+        assertFalse(requestTapperReconnect(context, fastAvailable = true))
         assertFalse(takeFastReconnect())
         clearTapperRequest()
-        assertTrue(requestTapperReconnect(context))
+        assertTrue(requestTapperReconnect(context, fastAvailable = true))
         assertTrue(takeFastReconnect())
         assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, pm.getComponentEnabledSetting(service))
         assertEquals(enabled, Settings.Secure.getString(context.contentResolver, key))

@@ -133,7 +133,7 @@ class WidgetLaunchRequestsTest {
 
     @Test
     @Config(sdk = [32], qualifiers = "280dpi")
-    fun compactLoadingViewCanExtendBeyondItsVisibleCellAtLauncherDensity() {
+    fun compactWidgetRequiresOptInAndRejectsBoundsOutsideItsCell() {
         val manager = AppWidgetManager.getInstance(context)
         val requests = WidgetLaunchRequests(context)
         val tap = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
@@ -154,9 +154,17 @@ class WidgetLaunchRequestsTest {
         requests.consume(Intent(tap))
         assertEquals(true, requests.takeHome())
         assertFalse(requests.takeStart())
+        val visibleCell = Rect(1583, 666, 1796, 804)
+        requests.consume(Intent(tap).apply { sourceBounds = visibleCell })
+        assertEquals(true, requests.takeHome())
+        assertFalse(requests.takeStart())
         requests.consume(WidgetIntents.startService(context))
         assertEquals(true, requests.takeStart())
         enableFirstTapFix()
+        requests.consume(Intent(tap))
+        assertEquals(true, requests.takeHome())
+        assertFalse(requests.takeStart())
+        tap.sourceBounds = visibleCell
         requests.consume(Intent(tap))
         assertFalse(requests.takeHome())
         assertEquals(true, requests.takeStart())
@@ -231,15 +239,23 @@ class WidgetLaunchRequestsTest {
             xml.getAttributeResourceValue("http://schemas.android.com/apk/res/android", "initialLayout", 0)
         }
         val params = LayoutInflater.from(context).inflate(layout, FrameLayout(context), false).layoutParams
+        assertEquals(android.view.ViewGroup.LayoutParams.MATCH_PARENT, params.width)
+        assertEquals(android.view.ViewGroup.LayoutParams.MATCH_PARENT, params.height)
         val tap = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
-            .apply { sourceBounds = Rect(20, 50, 20 + params.width, 50 + params.height) }
+            .apply { sourceBounds = Rect(20, 50, 233, 188) }
         requests.consume(Intent(tap))
         assertEquals(true, requests.takeHome())
         shadowOf(AppWidgetManager.getInstance(context)).addBoundWidget(
             1,
             AppWidgetProviderInfo().apply { provider = ComponentName(context, ServiceWidgetReceiver::class.java) },
         )
+        requests.consume(Intent(tap))
+        assertEquals(true, requests.takeHome())
+        val density = context.resources.displayMetrics.density
+        AppWidgetManager.getInstance(context).updateAppWidgetOptions(1, Bundle().apply {
+            putParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES, arrayListOf(SizeF(213f / density, 138f / density)))
+        })
         requests.consume(Intent(tap), restored = true)
         assertFalse(requests.takeStart())
         requests.consume(Intent(tap))

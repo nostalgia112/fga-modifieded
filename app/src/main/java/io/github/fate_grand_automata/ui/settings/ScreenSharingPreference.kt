@@ -62,6 +62,7 @@ internal fun ScreenSharingPreference(prefs: PrefsCore) {
     val scope = rememberCoroutineScope()
     var granted by remember { mutableStateOf(hasReconnectPermission(context)) }
     var allowed by remember { mutableStateOf(screenSharingAllowed(context)) }
+    val useShizuku by prefs.useShizuku.remember()
     var showSetup by rememberSaveable { mutableStateOf(false) }
     var pending by rememberSaveable { mutableStateOf<SetupAction?>(null) }
     var applying by remember { mutableStateOf(false) }
@@ -81,6 +82,7 @@ internal fun ScreenSharingPreference(prefs: PrefsCore) {
     fun applySettings(action: SetupAction) {
         refresh()
         val enable = action == SetupAction.Apply
+        if (enable && prefs.useShizuku.get()) return
         val reset = action == SetupAction.Reset
         val currentSharing = allowed ?: if (reset) false else return failed()
         val reconnect = enable && !granted
@@ -142,6 +144,7 @@ internal fun ScreenSharingPreference(prefs: PrefsCore) {
         }
     }
 
+    if (useShizuku && !granted && allowed == false && !busy) return
     val title = stringResource(R.string.screen_share_title)
     val reconnectStatus = stringResource(if (granted) R.string.reconnect_setup_done else R.string.reconnect_setup_incomplete)
     val sharingStatus = stringResource(
@@ -173,8 +176,10 @@ internal fun ScreenSharingPreference(prefs: PrefsCore) {
             title = { Text(title) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    Text(stringResource(if (complete) R.string.reconnect_setup_ready else R.string.service_setup_intro))
-                    if (!granted) Text(stringResource(R.string.reconnect_setup_detail))
+                    if (!useShizuku) {
+                        Text(stringResource(if (complete) R.string.reconnect_setup_ready else R.string.service_setup_intro))
+                        if (!granted) Text(stringResource(R.string.reconnect_setup_detail))
+                    }
                     Text(stringResource(R.string.screen_share_methods))
                     if (allowed == null) Text(sharingStatus)
                     ShizukuSetup(prefs, showAlternative = !granted)
@@ -195,7 +200,7 @@ internal fun ScreenSharingPreference(prefs: PrefsCore) {
                 }
             },
             confirmButton = {
-                if (!complete) {
+                if (!complete && !useShizuku) {
                     FilledTonalButton(enabled = allowed != null, onClick = { requestSettings(SetupAction.Apply) }) {
                         Text(stringResource(R.string.screen_share_apply))
                     }
